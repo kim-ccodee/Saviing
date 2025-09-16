@@ -1,4 +1,4 @@
-import type { GridType } from '../../room/hooks/useGrid';
+import type { GridType } from '@/features/game/room/hooks/useGrid';
 
 export interface Item {
   id: number;
@@ -8,16 +8,17 @@ export interface Item {
   description: string;
 }
 
-// 탭/카테고리 상수 및 타입
-export type TabId = GridType | 'cat';
+// 탭/카테고리 상수 및 타입 -> 2가지 경우 가능(외부에서 가져온 벽/바닥 등 구조 | pet이라는 문자열)
+export type TabId = GridType | 'pet';
 
 export interface TabInfo {
   id: TabId;
   name: string;
 }
 
+// 배열 및 객체 속성 수정할 수 없도록 readonly 부여
 export const TABS: readonly TabInfo[] = [
-  { id: 'cat', name: '냥이' },
+  { id: 'pet', name: '냥이' },
   { id: 'leftWall', name: '왼쪽벽' },
   { id: 'rightWall', name: '오른쪽벽' },
   { id: 'floor', name: '바닥' },

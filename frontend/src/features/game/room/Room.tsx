@@ -1,8 +1,10 @@
 import roomImage from '@/assets/room.png';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useGestures } from './hooks/useGestures';
 import { useGrid } from './hooks/useGrid';
 import type { TabId } from 'src/features/game/shop/types/item';
+import { useRoomStore } from './store/useRoomStore';
+import DraggableItem from './components/DraggableItem';
 
 // 외부로부터 전달받는 gridType
 interface RoomProps {
@@ -10,7 +12,6 @@ interface RoomProps {
 }
 
 const Room = ({ gridType }: RoomProps) => {
-  // 방 컴포넌트가 제스처와 그리드에 필요한 모든 로직을 내부적으로 관리
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
 
@@ -19,8 +20,7 @@ const Room = ({ gridType }: RoomProps) => {
     targetRef: imageRef,
   });
 
-  // useGrid는 부모로부터 받은 gridType prop으로 제어됨.
-  const { gridLines } = useGrid({
+  const { gridLines, gridCells } = useGrid({
     scale,
     position,
     roomImageRef: imageRef,
@@ -28,8 +28,75 @@ const Room = ({ gridType }: RoomProps) => {
     gridType,
   });
 
+  const {
+    placedItems,
+    draggedItemInstanceId,
+    updateItemPosition,
+    setDraggedItem,
+    highlightedCellIds,
+    setHighlightedCells,
+  } = useRoomStore();
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+
+  const findClosestCell = (x: number, y: number) => {
+    if (gridCells.length === 0) return null;
+
+    let closestCell = null;
+    let minDistance = Infinity;
+
+    for (const cell of gridCells) {
+      const distance = Math.sqrt(
+        Math.pow(cell.center.x - x, 2) + Math.pow(cell.center.y - y, 2),
+      );
+      if (distance < minDistance) {
+        minDistance = distance;
+        closestCell = cell;
+      }
+    }
+    return closestCell;
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (draggedItemInstanceId !== null) {
+      const newX = e.clientX - dragStart.x;
+      const newY = e.clientY - dragStart.y;
+      updateItemPosition(draggedItemInstanceId, newX, newY);
+
+      const closestCell = findClosestCell(newX, newY);
+      if (closestCell) {
+        setHighlightedCells([closestCell.id]);
+      } else {
+        setHighlightedCells([]);
+      }
+    }
+  };
+
+  const handleMouseUp = (e: React.MouseEvent) => {
+    if (draggedItemInstanceId !== null) {
+      const finalX = e.clientX - dragStart.x;
+      const finalY = e.clientY - dragStart.y;
+      const closestCell = findClosestCell(finalX, finalY);
+
+      if (closestCell) {
+        // Snap to the center of the closest cell
+        updateItemPosition(draggedItemInstanceId, closestCell.center.x, closestCell.center.y);
+      } else {
+        // No cell found, just update to the final position
+        updateItemPosition(draggedItemInstanceId, finalX, finalY);
+      }
+
+      setDraggedItem(null);
+      setHighlightedCells([]);
+    }
+  };
+
   return (
-    <div className="relative">
+    <div 
+      className="relative" 
+      onMouseMove={handleMouseMove} 
+      onMouseUp={handleMouseUp} 
+      onMouseLeave={handleMouseUp}
+    >
       {/* SVG 그리드 오버레이 */}
       <svg
         className="pointer-events-none absolute z-1"
@@ -38,13 +105,22 @@ const Room = ({ gridType }: RoomProps) => {
           height: '300%',
           left: '-100%',
           top: '-100%',
-          stroke: 'rgba(255, 38, 38, 0.7)',
-          strokeWidth: 1,
         }}
       >
+        {/* Grid lines */}
         {gridLines.map((line, index) => (
-          <line key={index} {...line} />
+          <line key={`line-${index}`} {...line} stroke="rgba(255, 38, 38, 0.7)" strokeWidth={1} />
         ))}
+        {/* Highlighted cells */}
+        {gridCells
+          .filter(cell => highlightedCellIds.includes(cell.id))
+          .map(cell => (
+            <polygon
+              key={`poly-${cell.id}`}
+              points={cell.vertices.map(p => `${p.x},${p.y}`).join(' ')}
+              fill="rgba(255, 255, 0, 0.5)" /* Yellow highlight */
+            />
+          ))}
       </svg>
 
       {/* 방 이미지와 제스처를 위한 컨테이너 */}
@@ -65,6 +141,11 @@ const Room = ({ gridType }: RoomProps) => {
           draggable="false"
         />
       </div>
+
+      {/* 드래그 가능한 아이템들 */}
+      {placedItems.map(item => (
+        <DraggableItem key={item.instanceId} item={item} setDragStart={setDragStart} />
+      ))}
     </div>
   );
 };

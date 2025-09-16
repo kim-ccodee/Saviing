@@ -4,17 +4,31 @@ import { useSlots } from '@/features/game/shop/hooks/useSlots';
 import { useTabs } from '@/features/game/shop/hooks/useTabs';
 import type { Item, TabId } from '@/features/game/shop/types/item';
 import ItemDetailModal from './ItemDetailModal';
+import { useRoomStore } from '@/features/game/room/store/useRoomStore';
 
 interface InventoryProps {
   items: Item[];
   // **외부(부모 컴포넌트)에서 전달받은 클릭 이벤트 감지하여 함수 호출(존재할 경우에만)
-  onCategoryClick?: (tabId: TabId) => void; 
+  onCategoryClick?: (tabId: TabId) => void;
+  mode?: 'shop' | 'deco'; // mode prop 추가, 기본값은 'shop'
 }
 
-const Inventory = ({ items, onCategoryClick }: InventoryProps) => {
+const Inventory = ({ items, onCategoryClick, mode = 'shop' }: InventoryProps) => {
   const { activeTab, setActiveTab, TABS } = useTabs();
   const { selectedItem, isModalOpen, handleItemClick, handleCloseModal } =
     useItemModal();
+
+  const addItem = useRoomStore(state => state.addItem);
+
+  const handleItemInteraction = (item: Item) => {
+    if (mode === 'shop') {
+      // 'shop' 모드에서는 모달 열기
+      handleItemClick(item);
+    } else {
+      // 'deco' 모드에서는 아이템 바로 추가
+      addItem(item);
+    }
+  };
 
   // 현재 탭에 해당하는 아이템 필터링
   const filteredItems = items.filter(item => item.category === activeTab);
@@ -61,7 +75,7 @@ const Inventory = ({ items, onCategoryClick }: InventoryProps) => {
               />
               {slot.item && (
                 <button
-                  onClick={() => handleItemClick(slot.item!)}
+                  onClick={() => handleItemInteraction(slot.item!)}
                   className="relative h-[70%] w-[70%] hover:opacity-80"
                 >
                   <img

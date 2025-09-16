@@ -11,17 +11,28 @@ import { PAGE_PATH } from '@/shared/constants/path';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { saveRoomLayout } from '@/features/game/room/api/roomApi';
+import { useRoomStore } from '@/features/game/room/store/useRoomStore';
+
 const DecoPage = () => {
   const navigate = useNavigate();
   const [showSaveModal, setShowSaveModal] = useState(false);
+  const { placedItems } = useRoomStore();
 
   // DecoPage는 이제 어떤 그리드를 보여줄지 상태만 관리합니다.
   const [gridType, setGridType] = useState<TabId | null>(null);
 
   const handleSaveClick = () => setShowSaveModal(true);
   const handleCloseModal = () => setShowSaveModal(false);
-  const handleSave = () => {
-    // 저장 로직 추가!!
+  const handleSave = async () => {
+    try {
+      await saveRoomLayout(placedItems);
+      // Optionally, show a success message to the user
+      console.log('Layout saved successfully!');
+    } catch (error) {
+      // Optionally, show an error message to the user
+      console.error('Failed to save layout:', error);
+    }
     setShowSaveModal(false);
   };
 
@@ -67,7 +78,7 @@ const DecoPage = () => {
 
           {/* 인벤토리는 클릭된 탭의 ID를 onCategoryClick으로 알려줍니다. */}
           <div className="relative z-10">
-            <Inventory items={mockInventoryItems} onCategoryClick={setGridType} />
+            <Inventory items={mockInventoryItems} onCategoryClick={setGridType} mode="deco" />
           </div>
         </div>
 
