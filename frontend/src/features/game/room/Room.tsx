@@ -1,8 +1,8 @@
 import roomImage from '@/assets/room.png';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useGestures } from './hooks/useGestures';
 import { useGrid } from './hooks/useGrid';
-import type { TabId } from 'src/features/game/shop/types/item';
+import type { TabId } from '@/features/game/shop/types/item';
 import { useRoomStore } from './store/useRoomStore';
 import DraggableItem from './components/DraggableItem';
 
@@ -35,11 +35,17 @@ const Room = ({ gridType }: RoomProps) => {
     setDraggedItem,
     highlightedCellIds,
     setHighlightedCells,
+    setGridCells,
   } = useRoomStore();
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
+  // useGrid's gridCells이 변경될 때마다 방 store의 gridCells 업데이트
+  useEffect(() => {
+    setGridCells(gridCells);
+  }, [gridCells, setGridCells]);
+
   const findClosestCell = (x: number, y: number) => {
-    if (gridCells.length === 0) return null;
+    if (gridCells.length === 0) {return null;}
 
     let closestCell = null;
     let minDistance = Infinity;
@@ -107,18 +113,18 @@ const Room = ({ gridType }: RoomProps) => {
           top: '-100%',
         }}
       >
-        {/* Grid lines */}
+        {/* 그리드 선 */}
         {gridLines.map((line, index) => (
           <line key={`line-${index}`} {...line} stroke="rgba(255, 38, 38, 0.7)" strokeWidth={1} />
         ))}
-        {/* Highlighted cells */}
+        {/* 그리드 셀 하이라이트 */}
         {gridCells
           .filter(cell => highlightedCellIds.includes(cell.id))
           .map(cell => (
             <polygon
               key={`poly-${cell.id}`}
               points={cell.vertices.map(p => `${p.x},${p.y}`).join(' ')}
-              fill="rgba(255, 255, 0, 0.5)" /* Yellow highlight */
+              fill="rgba(255, 255, 0, 0.5)" /* 노란색 하이라이트 */
             />
           ))}
       </svg>

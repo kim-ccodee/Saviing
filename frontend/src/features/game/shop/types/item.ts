@@ -4,7 +4,7 @@ export interface Item {
   id: number;
   name: string;
   image: string;
-  category: Tab; // 탭/카테고리 타입 사용
+  category: Tab;
   description: string;
 }
 

@@ -2,13 +2,14 @@ import type { RefObject } from 'react';
 import { useState, useEffect } from 'react';
 import type { TabId } from 'src/features/game/shop/types/item';
 
-// [타입 정의]
+// --- [타입 정의] ---
 export type GridType = 'floor' | 'leftWall' | 'rightWall';
 
 interface Point { x: number; y: number; }
 
 export interface GridCell {
   id: string;
+  gridType: GridType; // 그리드 셀이 속한 타입 추가
   center: Point;
   vertices: [Point, Point, Point, Point]; // TL, TR, BR, BL
 }
@@ -28,7 +29,7 @@ interface Line {
   y2: number;
 }
 
-// [상수 정의]
+// --- [상수 정의] ---
 const GRID_DIVISIONS = 10; // 각 영역을 몇 개의 셀로 나눌지
 
 // 각 영역의 꼭짓점 4개를 이미지 크기 비율로 정의 (TL, TR, BR, BL)
@@ -53,7 +54,8 @@ const AREAS_CONFIG: Partial<Record<GridType, [Point, Point, Point, Point]>> = {
   ],
 };
 
-// 선형 보간(Linear Interpolation) 헬퍼 함수
+// --- [훅 로직] ---
+// 선형 보간(Linear Interpolation) 헬퍼 함수: 두 점 사이를 t만큼 보간하여 새로운 점 계산 -> 그리드의 선과 셀을 부드럽게 생성
 const lerp = (p1: Point, p2: Point, t: number): Point => ({
   x: p1.x + (p2.x - p1.x) * t,
   y: p1.y + (p2.y - p1.y) * t,
@@ -66,9 +68,11 @@ export const useGrid = ({
   containerRef,
   gridType,
 }: UseGridProps) => {
+  // 화면에 그려질 실제 데이터
   const [gridLines, setGridLines] = useState<Line[]>([]);
   const [gridCells, setGridCells] = useState<GridCell[]>([]);
 
+  // 의존성 배열 값이 변경될 때마다 그리드 다시 계산
   useEffect(() => {
     const corners = gridType ? AREAS_CONFIG[gridType as GridType] : undefined;
 
@@ -125,16 +129,19 @@ export const useGrid = ({
         const p_br2 = lerp(br_rel, tr_rel, t_row_start);
         const br = lerp(p_br1, p_br2, t_col_end);
 
-        newCells.push({ id: `${i}-${j}`, center: { x: 0, y: 0 }, vertices: [tl, tr, br, bl] });
+        newCells.push({ id: `${gridType}-${i}-${j}`, gridType: gridType as GridType, center: { x: 0, y: 0 }, vertices: [tl, tr, br, bl] });
       }
     }
 
+    // 점의 좌표를 이미지 중심 기준으로 변경 -> 이미지 중심 기준으로 확대/축소
     const imageWidth = imageElement.offsetWidth;
     const imageHeight = imageElement.offsetHeight;
     const containerWidth = containerElement.offsetWidth;
     const containerHeight = containerElement.offsetHeight;
 
     const transformPoint = (p: Point) => ({
+      // 변경된 좌표에 scale 곱해서 확대축소 효과 + 이미지너비/2해서 다시 이미지 원래 중심 좌표로 되돌리기
+      // + 이미지의 이동과 컨테이너의 위치(시작점 기준으로 계산하기 위해)를 더해 최종적으로 화면에 표시될 절대 좌표 계산
       x: (p.x - imageWidth / 2) * scale + imageWidth / 2 + position.x + containerWidth,
       y: (p.y - imageHeight / 2) * scale + imageHeight / 2 + position.y + containerHeight,
     });
