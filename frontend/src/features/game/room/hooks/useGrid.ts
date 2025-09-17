@@ -5,7 +5,10 @@ import type { TabId } from 'src/features/game/shop/types/item';
 // --- [타입 정의] ---
 export type GridType = 'floor' | 'leftWall' | 'rightWall';
 
-interface Point { x: number; y: number; }
+interface Point {
+  x: number;
+  y: number;
+}
 
 export interface GridCell {
   id: string;
@@ -41,16 +44,16 @@ const AREAS_CONFIG: Partial<Record<GridType, [Point, Point, Point, Point]>> = {
     { x: 0.07, y: 0.67 }, // 좌하단
   ],
   rightWall: [
-    { x: 0.505, y: 0.04 },  // 좌상단
-    { x: 0.935, y: 0.32 },  // 우상단
-    { x: 0.935, y: 0.675 },  // 우하단
+    { x: 0.505, y: 0.04 }, // 좌상단
+    { x: 0.935, y: 0.32 }, // 우상단
+    { x: 0.935, y: 0.675 }, // 우하단
     { x: 0.505, y: 0.395 }, // 좌하단
   ],
   floor: [
     { x: 0.065, y: 0.68 }, // 좌
     { x: 0.5, y: 0.395 }, // 상
-    { x: 0.935, y: 0.68 },  // 우
-    { x: 0.5, y: 0.96 },  // 하
+    { x: 0.935, y: 0.68 }, // 우
+    { x: 0.5, y: 0.96 }, // 하
   ],
 };
 
@@ -106,8 +109,10 @@ export const useGrid = ({
       newLines.push({ x1: p3.x, y1: p3.y, x2: p4.x, y2: p4.y });
     }
 
-    for (let i = 0; i < GRID_DIVISIONS; i++) { // col
-      for (let j = 0; j < GRID_DIVISIONS; j++) { // row
+    for (let i = 0; i < GRID_DIVISIONS; i++) {
+      // col
+      for (let j = 0; j < GRID_DIVISIONS; j++) {
+        // row
         const t_col_start = i / GRID_DIVISIONS;
         const t_col_end = (i + 1) / GRID_DIVISIONS;
         const t_row_start = j / GRID_DIVISIONS;
@@ -129,7 +134,12 @@ export const useGrid = ({
         const p_br2 = lerp(br_rel, tr_rel, t_row_start);
         const br = lerp(p_br1, p_br2, t_col_end);
 
-        newCells.push({ id: `${gridType}-${i}-${j}`, gridType: gridType as GridType, center: { x: 0, y: 0 }, vertices: [tl, tr, br, bl] });
+        newCells.push({
+          id: `${gridType}-${i}-${j}`,
+          gridType: gridType as GridType,
+          center: { x: 0, y: 0 },
+          vertices: [tl, tr, br, bl] as [Point, Point, Point, Point],
+        });
       }
     }
 
@@ -142,33 +152,45 @@ export const useGrid = ({
     const transformPoint = (p: Point) => ({
       // 변경된 좌표에 scale 곱해서 확대축소 효과 + 이미지너비/2해서 다시 이미지 원래 중심 좌표로 되돌리기
       // + 이미지의 이동과 컨테이너의 위치(시작점 기준으로 계산하기 위해)를 더해 최종적으로 화면에 표시될 절대 좌표 계산
-      x: (p.x - imageWidth / 2) * scale + imageWidth / 2 + position.x + containerWidth,
-      y: (p.y - imageHeight / 2) * scale + imageHeight / 2 + position.y + containerHeight,
+      x:
+        (p.x - imageWidth / 2) * scale +
+        imageWidth / 2 +
+        position.x +
+        containerWidth,
+      y:
+        (p.y - imageHeight / 2) * scale +
+        imageHeight / 2 +
+        position.y +
+        containerHeight,
     });
 
     // 3. 생성된 모든 라인과 셀에 scale, position 및 화면 위치 변환을 적용
     const finalLines = newLines.map(line => ({
-      x1: transformPoint({x: line.x1, y: line.y1}).x,
-      y1: transformPoint({x: line.x1, y: line.y1}).y,
-      x2: transformPoint({x: line.x2, y: line.y2}).x,
-      y2: transformPoint({x: line.x2, y: line.y2}).y,
+      x1: transformPoint({ x: line.x1, y: line.y1 }).x,
+      y1: transformPoint({ x: line.x1, y: line.y1 }).y,
+      x2: transformPoint({ x: line.x2, y: line.y2 }).x,
+      y2: transformPoint({ x: line.x2, y: line.y2 }).y,
     }));
 
     const finalCells = newCells.map(cell => {
-      const [tl, tr, br, bl] = cell.vertices.map(transformPoint) as [Point, Point, Point, Point];
+      const [tl, tr, br, bl] = cell.vertices.map(transformPoint) as [
+        Point,
+        Point,
+        Point,
+        Point,
+      ];
       return {
         ...cell,
-        vertices: [tl, tr, br, bl],
+        vertices: [tl, tr, br, bl] as [Point, Point, Point, Point],
         center: {
           x: (tl.x + tr.x + br.x + bl.x) / 4,
           y: (tl.y + tr.y + br.y + bl.y) / 4,
-        }
-      }
+        },
+      };
     });
 
     setGridLines(finalLines);
     setGridCells(finalCells);
-
   }, [gridType, scale, position, roomImageRef, containerRef]);
 
   return { gridLines, gridCells };

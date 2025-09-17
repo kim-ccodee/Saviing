@@ -11,7 +11,13 @@ interface RoomProps {
   gridType: TabId | null;
 }
 
-const Room = ({ containerRef, imageRef, scale, position, gridType }: RoomProps) => {
+const Room = ({
+  containerRef,
+  imageRef,
+  scale,
+  position,
+  gridType,
+}: RoomProps) => {
   const { gridLines } = useGrid({
     scale,
     position,
@@ -28,7 +34,12 @@ const Room = ({ containerRef, imageRef, scale, position, gridType }: RoomProps) 
         style={{ width: '300%', height: '300%', left: '-100%', top: '-100%' }}
       >
         {gridLines.map((line, index) => (
-          <line key={`line-${index}`} {...line} stroke="rgba(255, 38, 38, 0.7)" strokeWidth={1} />
+          <line
+            key={`line-${index}`}
+            {...line}
+            stroke="rgba(255, 38, 38, 0.7)"
+            strokeWidth={1}
+          />
         ))}
       </svg>
 
@@ -38,7 +49,10 @@ const Room = ({ containerRef, imageRef, scale, position, gridType }: RoomProps) 
         src={roomImage}
         alt="room"
         className="block h-auto w-full origin-center px-4"
-        style={{ transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`, willChange: 'transform' }}
+        style={{
+          transform: `translate(${position.x}px, ${position.y}px) scale(${scale})`,
+          willChange: 'transform',
+        }}
         draggable={false}
       />
     </div>
