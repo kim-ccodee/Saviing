@@ -1,3 +1,5 @@
+// **실제 컴포넌트 및 로직을 구현하는 파일**
+
 import backButton from '@/assets/game_button/backButton.png';
 import storeButton from '@/assets/game_button/storeButton.png';
 import Coin from '@/features/game/shared/components/Coin';
@@ -7,21 +9,18 @@ import { useNavigate } from 'react-router-dom';
 import { useEffect, useRef, useState } from 'react';
 import { useGestures } from '@/features/game/room/hooks/useGestures';
 import { useDecoStore } from '@/features/deco/state/deco.store';
-import type { TabId } from '@/features/game/shop/types/item';
+import { TABS, type Item, type TabId } from '@/features/game/shop/types/item';
 import RoomCanvas from '@/features/deco/components/RoomCanvas/RoomCanvas';
 import InventoryPanel from '@/features/deco/components/InventoryPanel';
 import Toolbar from '@/features/deco/components/Toolbar';
+import { SaveModal } from '@/features/game/room/components/SaveModal';
 
-/**
- * Deco page (MVP)
- * - Top: Room canvas with zoom/pan gestures and grid overlay
- * - Bottom: Inventory panel for choosing grid type and items
- */
 const DecoPage = () => {
   const navigate = useNavigate();
   const [gridType, setGridType] = useState<TabId | null>(null);
+  const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
 
-  // gestures at page-level
+  // 제스처
   const containerRef = useRef<HTMLDivElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const mode = useDecoStore((s) => s.mode);
@@ -33,13 +32,15 @@ const DecoPage = () => {
     zoomEnabled: panEnabled,
   });
 
-  // Sync scale to global deco store so items can size accordingly
+  // 전역 deco store에 스케일 동기화 -> 아이템 크기 자동 조절
   const setScale = useDecoStore((s) => s.setScale);
   useEffect(() => {
     setScale(scale);
   }, [scale, setScale]);
 
-  // When category (gridType) changes, clear any active ghost/move selection
+  const beginMoveFromInventory = useDecoStore((s) => s.beginMoveFromInventory);
+
+  // 영역 카테고리(왼쪽벽 등) 변경 시, 활성화된 고스트 모드/이동 선택 해제
   const resetMode = useDecoStore((s) => s.setMode);
   const resetSelected = useDecoStore((s) => s.setSelectedItemId);
   const resetMovingId = useDecoStore((s) => s.setMovingPlacedId);
@@ -49,12 +50,27 @@ const DecoPage = () => {
     resetMode('idle');
   }, [gridType, resetMode, resetSelected, resetMovingId]);
 
+  const handleItemSelect = (item: Item) => {
+    const tabInfo = TABS.find((tab) => tab.name === item.category);
+    if (tabInfo) {
+      setGridType(tabInfo.id);
+    }
+    beginMoveFromInventory(String(item.id));
+  };
+
+  const openSaveModal = () => setIsSaveModalOpen(true);
+  const closeSaveModal = () => setIsSaveModalOpen(false);
+  const handleSave = () => {
+    console.log("Saving...");
+    closeSaveModal();
+  };
+
   return (
     <div className="game relative flex h-screen flex-col overflow-hidden font-galmuri">
       <GameBackground />
 
       <div className="relative z-10 flex h-full flex-col">
-        {/* Header */}
+        {/* 게임 Header */}
         <div className="relative z-10 mt-4 flex items-center justify-between p-4">
           <button
             onClick={() => navigate(PAGE_PATH.GAME)}
@@ -71,17 +87,19 @@ const DecoPage = () => {
           </button>
         </div>
 
-        {/* Toolbar */}
+        {/* 툴바 */}
         <div className="relative z-10">
-          <Toolbar />
+          <Toolbar onSaveClick={openSaveModal} />
         </div>
 
         <div className="flex flex-1 flex-col">
-          {/* Gesture container wraps RoomCanvas */}
+          {/* RoomCanvas 래핑하는 제스처 컨테이너 */}
+          <div className="flex flex-1 flex-col">
+          {/* RoomCanvas 래핑하는 제스처 컨테이너 */}
           <div
             ref={containerRef}
-            className="relative touch-none overflow-hidden"
-            style={{ cursor: panEnabled && scale > 1 ? 'grab' : 'default' }}
+            className="relative z-0 flex-1 touch-none"
+            style={{ cursor: mode === 'idle' && scale > 1 ? 'grab' : 'default' }}
           >
             <RoomCanvas
               containerRef={containerRef}
@@ -91,15 +109,25 @@ const DecoPage = () => {
               gridType={gridType}
             />
           </div>
+        </div>
 
           <div className="flex-grow" />
 
-          {/* Inventory */}
+          {/* 인벤토리 */}
           <div className="relative z-10">
-            <InventoryPanel onCategoryClick={setGridType} />
+            <InventoryPanel
+              onCategoryClick={setGridType}
+              onItemSelect={handleItemSelect}
+            />
           </div>
         </div>
       </div>
+
+      <SaveModal
+        isOpen={isSaveModalOpen}
+        onClose={closeSaveModal}
+        onSave={handleSave}
+      />
     </div>
   );
 };

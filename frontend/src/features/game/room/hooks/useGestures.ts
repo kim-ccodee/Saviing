@@ -6,9 +6,9 @@ interface UseGesturesProps {
   targetRef: RefObject<HTMLElement | null>;
   minScale?: number;
   maxScale?: number;
-  /** Enable/disable panning (useful when moving/deleting items) */
+  /** 드래그 기능 (아이템 이동/삭제 시 유용) */
   panEnabled?: boolean;
-  /** Enable/disable zoom via wheel/pinch */
+  /** 확대축소 기능 (마우스 휠이나 핀치 동작으로 줌) */
   zoomEnabled?: boolean;
 }
 

@@ -3,8 +3,8 @@ import { useStore } from 'zustand';
 import type { DecoMode, DecoState, PlacedItem, RoomMeta } from '@/features/deco/types/deco.types';
 
 /**
- * Global store for Deco MVP.
- * Holds minimal state needed across the page.
+ * 방꾸미기 MVP를 위한 전역 스토어
+ * 페이지에서 최소한의 상태 유지
  */
 interface DecoActions {
   setMode: (mode: DecoMode) => void;
@@ -34,8 +34,8 @@ export const decoStore = createStore<DecoStore>((set) => ({
   setMode: (mode) => set({ mode }),
   setSelectedItemId: (id) => set({ selectedItemId: id }),
   setMovingPlacedId: (id) => set({ movingPlacedId: id }),
-  placeItem: (item) => set((state) => ({ placedItems: [...state.placedItems, item] })),
-  removeItem: (id) => set((state) => ({ placedItems: state.placedItems.filter((i) => i.id !== id) })),
+  placeItem: (item) => set((state) => ({ placedItems: [...state.placedItems, item] })), 
+  removeItem: (id) => set((state) => ({ placedItems: state.placedItems.filter((i) => i.id !== id) })), 
   reset: () => set({ room: initialRoom, placedItems: [], mode: 'idle', selectedItemId: null }),
   beginMoveFromInventory: (itemId) => set({ mode: 'move', selectedItemId: itemId, movingPlacedId: null }),
   beginMovePlaced: (placedId) => set((state) => {

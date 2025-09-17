@@ -10,10 +10,16 @@ interface InventoryProps {
   items: Item[];
   // **외부(부모 컴포넌트)에서 전달받은 클릭 이벤트 감지하여 함수 호출(존재할 경우에만)
   onCategoryClick?: (tabId: TabId) => void;
+  onItemSelect?: (item: Item) => void;
   mode?: 'shop' | 'deco'; // mode prop 추가, 기본값은 'shop'
 }
 
-const Inventory = ({ items, onCategoryClick, mode = 'shop' }: InventoryProps) => {
+const Inventory = ({
+  items,
+  onCategoryClick,
+  mode = 'shop',
+  onItemSelect,
+}: InventoryProps) => {
   const { activeTab, setActiveTab, TABS } = useTabs();
   const { selectedItem, isModalOpen, handleItemClick, handleCloseModal } =
     useItemModal();
@@ -21,6 +27,11 @@ const Inventory = ({ items, onCategoryClick, mode = 'shop' }: InventoryProps) =>
   const addItem = useRoomStore(state => state.addItem);
 
   const handleItemInteraction = (item: Item) => {
+    if (mode === 'deco' && onItemSelect) {
+      onItemSelect(item);
+      return;
+    }
+
     if (mode === 'shop') {
       // 'shop' 모드에서는 모달 열기
       handleItemClick(item);
