@@ -1,40 +1,26 @@
 import backButton from '@/assets/game_button/backButton.png';
 import storeButton from '@/assets/game_button/storeButton.png';
 import Room from '@/features/game/room/Room';
-import { SaveModal } from '@/features/game/room/components/SaveModal';
 import Coin from '@/features/game/shared/components/Coin';
 import GameBackground from '@/features/game/shared/components/GameBackground';
 import Inventory from '@/features/game/shop/components/Inventory';
 import { mockInventoryItems } from '@/features/game/shop/mocks/inventoryMockData';
 import type { TabId } from '@/features/game/shop/types/item';
 import { PAGE_PATH } from '@/shared/constants/path';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-import { saveRoomLayout } from '@/features/game/room/api/roomApi';
-import { useRoomStore } from '@/features/game/room/store/useRoomStore';
+import { useGestures } from '@/features/game/room/hooks/useGestures';
 
 const DecoPage = () => {
   const navigate = useNavigate();
-  const [showSaveModal, setShowSaveModal] = useState(false);
-  const { placedItems } = useRoomStore();
 
-  // DecoPage는 이제 어떤 그리드를 보여줄지 상태만 관리합니다.
+  // Grid 표시 타입 (Inventory에서 변경)
   const [gridType, setGridType] = useState<TabId | null>(null);
 
-  const handleSaveClick = () => setShowSaveModal(true);
-  const handleCloseModal = () => setShowSaveModal(false);
-  const handleSave = async () => {
-    try {
-      await saveRoomLayout(placedItems);
-      // Optionally, show a success message to the user
-      console.log('Layout saved successfully!');
-    } catch (error) {
-      // Optionally, show an error message to the user
-      console.error('Failed to save layout:', error);
-    }
-    setShowSaveModal(false);
-  };
+  // Gestures (zoom/pan) managed at page level
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+  const { scale, position } = useGestures({ containerRef, targetRef: imageRef });
 
   return (
     <div className="game relative flex h-screen flex-col overflow-hidden font-galmuri">
@@ -59,37 +45,32 @@ const DecoPage = () => {
         </div>
 
         <div className="flex flex-1 flex-col">
-          {/* 재사용 가능한 Room 컴포넌트는 gridType prop으로 제어됩니다. */}
-          <div className="relative">
-            <Room gridType={gridType} />
-          </div>
-
-          {/* SAVE 버튼 */}
-          <div className="relative z-10 my-2 text-center">
-            <button
-              onClick={handleSaveClick}
-              className="rounded-lg bg-primary px-8 py-2 text-xl font-bold tracking-widest text-white shadow-lg focus:outline-none focus:ring-1 focus:ring-primary active:scale-95 active:brightness-90"
-            >
-              SAVE
-            </button>
+          {/* Gesture container wraps Room */}
+          <div
+            ref={containerRef}
+            className="relative touch-none"
+            style={{ cursor: scale > 1 ? 'grab' : 'default' }}
+          >
+            <Room
+              containerRef={containerRef}
+              imageRef={imageRef}
+              scale={scale}
+              position={position}
+              gridType={gridType}
+            />
           </div>
 
           <div className="flex-grow" />
 
-          {/* 인벤토리는 클릭된 탭의 ID를 onCategoryClick으로 알려줍니다. */}
+          {/* Inventory: clicking category sets grid type */}
           <div className="relative z-10">
             <Inventory items={mockInventoryItems} onCategoryClick={setGridType} mode="deco" />
           </div>
         </div>
-
-        <SaveModal
-          isOpen={showSaveModal}
-          onClose={handleCloseModal}
-          onSave={handleSave}
-        />
       </div>
     </div>
   );
 };
 
 export default DecoPage;
+
