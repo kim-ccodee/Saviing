@@ -18,7 +18,7 @@ const Room = ({
   position,
   gridType,
 }: RoomProps) => {
-  const { gridLines } = useGrid({
+  const { surfacePolygon } = useGrid({
     scale,
     position,
     roomImageRef: imageRef,
@@ -28,19 +28,18 @@ const Room = ({
 
   return (
     <div className="relative">
-      {/* SVG Grid Overlay */}
+      {/* Surface plane overlay */}
       <svg
         className="pointer-events-none absolute z-10"
         style={{ width: '300%', height: '300%', left: '-100%', top: '-100%' }}
       >
-        {gridLines.map((line, index) => (
-          <line
-            key={`line-${index}`}
-            {...line}
-            stroke="rgba(255, 38, 38, 0.7)"
-            strokeWidth={1}
+        {surfacePolygon ? (
+          <polygon
+            points={surfacePolygon.map((p) => `${p.x},${p.y}`).join(' ')}
+            fill="var(--secondary)"
+            fillOpacity={0.5}
           />
-        ))}
+        ) : null}
       </svg>
 
       {/* Room Image */}

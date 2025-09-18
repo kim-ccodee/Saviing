@@ -17,6 +17,8 @@ export interface GridCell {
   vertices: [Point, Point, Point, Point]; // TL, TR, BR, BL
 }
 
+export type SurfacePolygon = [Point, Point, Point, Point];
+
 interface UseGridProps {
   scale: number;
   position: { x: number; y: number };
@@ -33,7 +35,7 @@ interface Line {
 }
 
 // --- [상수 정의] ---
-const GRID_DIVISIONS = 12; // 각 영역을 몇 개의 셀로 나눌지
+const GRID_DIVISIONS = 24; // 각 영역을 몇 개의 셀로 나눌지
 
 // 각 영역의 꼭짓점 4개를 이미지 크기 비율로 정의 (TL, TR, BR, BL)
 const AREAS_CONFIG: Partial<Record<GridType, [Point, Point, Point, Point]>> = {
@@ -46,13 +48,13 @@ const AREAS_CONFIG: Partial<Record<GridType, [Point, Point, Point, Point]>> = {
   rightWall: [
     { x: 0.502, y: 0.04 }, // 좌상단
     { x: 0.939, y: 0.32 }, // 우상단
-    { x: 0.939, y: 0.672 }, // 우하단
+    { x: 0.939, y: 0.68 }, // 우하단
     { x: 0.502, y: 0.39 }, // 좌하단
   ],
   floor: [
     { x: 0.065, y: 0.68 }, // 좌
     { x: 0.5, y: 0.395 }, // 상
-    { x: 0.935, y: 0.68 }, // 우
+    { x: 0.935, y: 0.678 }, // 우
     { x: 0.5, y: 0.96 }, // 하
   ],
 };
@@ -74,6 +76,7 @@ export const useGrid = ({
   // 화면에 그려질 실제 데이터
   const [gridLines, setGridLines] = useState<Line[]>([]);
   const [gridCells, setGridCells] = useState<GridCell[]>([]);
+  const [surfacePolygon, setSurfacePolygon] = useState<SurfacePolygon | null>(null);
 
   // 의존성 배열 값이 변경될 때마다 그리드 다시 계산
   useEffect(() => {
@@ -85,6 +88,7 @@ export const useGrid = ({
     if (!corners || !imageElement || !containerElement) {
       setGridLines([]);
       setGridCells([]);
+      setSurfacePolygon(null);
       return;
     }
 
@@ -192,8 +196,11 @@ export const useGrid = ({
         };
       });
 
+      const polygon = [tl_rel, tr_rel, br_rel, bl_rel].map(transformPoint) as SurfacePolygon;
+
       setGridLines(finalLines);
       setGridCells(finalCells);
+      setSurfacePolygon(polygon);
     };
 
     if (!imageElement.complete || imageElement.naturalWidth === 0 || imageElement.offsetWidth === 0) {
@@ -210,5 +217,5 @@ export const useGrid = ({
     computeGrid();
   }, [gridType, scale, position, roomImageRef, containerRef]);
 
-  return { gridLines, gridCells };
+  return { gridLines, gridCells, surfacePolygon };
 };

@@ -38,10 +38,10 @@ export const mockInventoryItems: Item[] = [
     name: '벽걸이 창문',
     image: left_asset048,
     category: '왼쪽벽',
-    xLength: 2,
-    yLength: 3,
+    xLength: 5,
+    yLength: 8,
     offsetX: 0,
-    offsetY: 5,
+    offsetY: 4,
     description: '왼쪽 벽에 위치하는 커튼 친 창문입니다.',
   },
   {

@@ -5,11 +5,17 @@ import PlacementGrid from './PlacementGrid';
 import DragPreview from './DragPreview';
 import type { TabId } from '@/features/game/shop/types/item';
 import { useGrid } from '@/features/game/room/hooks/useGrid';
+import type { SurfacePolygon, GridType } from '@/features/game/room/hooks/useGrid';
 import { usePlacementController } from '@/features/deco/hooks/usePlacementController';
 import { useDecoStore } from '@/features/deco/state/deco.store';
 import { mockInventoryItems } from '@/features/game/shop/mocks/inventoryMockData';
 import type { Item } from '@/features/game/shop/types/item';
 import { buildFootprint } from '@/features/deco/utils/grid';
+
+const GRID_TYPES: readonly GridType[] = ['floor', 'leftWall', 'rightWall'];
+
+const isGridType = (value: TabId | string | null | undefined): value is GridType =>
+  GRID_TYPES.includes(value as GridType);
 
 interface RoomCanvasProps {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -25,7 +31,7 @@ interface RoomCanvasProps {
  * MVP: items and ghost are omitted for now.
  */
 const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridTypeChange }: RoomCanvasProps) => {
-  const { gridLines, gridCells } = useGrid({
+  const { surfacePolygon, gridCells } = useGrid({
     scale,
     position,
     roomImageRef: imageRef,
@@ -69,6 +75,7 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
 
   const { ghost, handlePointerMove, commitPlacement } = usePlacementController({ gridCells });
   const dragSession = useDecoStore((s) => s.dragSession);
+  const roomLayers = useDecoStore((s) => s.room.layers ?? []);
   const startDragFromPlaced = useDecoStore((s) => s.startDragFromPlaced);
   const placedItems = useDecoStore((s) => s.placedItems);
   const storeScale = useDecoStore((s) => s.scale);
@@ -93,6 +100,36 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
         })()
       : [];
   const ghostHighlight = ghostCells.map((cell) => ({ polygon: cell.vertices }));
+
+  const surfacesByType = useMemo(
+    () => ({
+      floor: floorAll.surfacePolygon,
+      leftWall: leftAll.surfacePolygon,
+      rightWall: rightAll.surfacePolygon,
+    }),
+    [floorAll.surfacePolygon, leftAll.surfacePolygon, rightAll.surfacePolygon],
+  );
+
+  const visibleSurfaceTypes = useMemo(() => {
+    if (dragSession) {
+      if (dragSession.allowedGridType && isGridType(dragSession.allowedGridType)) {
+        return [dragSession.allowedGridType];
+      }
+      return roomLayers.filter(isGridType);
+    }
+    if (gridType && isGridType(gridType)) {
+      return [gridType];
+    }
+    return [];
+  }, [dragSession, roomLayers, gridType]);
+
+  const surfacePolygons = useMemo(
+    () =>
+      visibleSurfaceTypes
+        .map((type) => surfacesByType[type])
+        .filter((polygon): polygon is SurfacePolygon => Boolean(polygon)),
+    [visibleSurfaceTypes, surfacesByType],
+  );
 
   const projectToOverlay = (clientX: number, clientY: number) => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -193,7 +230,7 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
       onTouchEnd={onTouchEnd}
     >
       <PlacementGrid
-        gridLines={gridLines}
+        surfaces={surfacePolygons}
         highlight={ghostHighlight.length ? ghostHighlight : undefined}
         highlightState={ghost.isValid ? 'valid' : 'invalid'}
       />
