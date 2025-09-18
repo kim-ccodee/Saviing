@@ -1,6 +1,6 @@
 import roomImage from '@/assets/room.png';
 import type { RefObject, TouchEvent as ReactTouchEvent } from 'react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import PlacementGrid from './PlacementGrid';
 import DragPreview from './DragPreview';
 import type { TabId } from '@/features/game/shop/types/item';
@@ -8,6 +8,7 @@ import { useGrid } from '@/features/game/room/hooks/useGrid';
 import { usePlacementController } from '@/features/deco/hooks/usePlacementController';
 import { useDecoStore } from '@/features/deco/state/deco.store';
 import { mockInventoryItems } from '@/features/game/shop/mocks/inventoryMockData';
+import { buildFootprint } from '@/features/deco/utils/grid';
 
 interface RoomCanvasProps {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -44,6 +45,27 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
     return map;
   }, [leftAll.gridCells, rightAll.gridCells, floorAll.gridCells]);
 
+  const getFootprintCenter = useCallback(
+    (cellId: string, xLength: number, yLength: number, footprintCellIds?: string[]) => {
+      const ids =
+        footprintCellIds && footprintCellIds.length > 0
+          ? footprintCellIds
+          : buildFootprint(cellId, xLength, yLength);
+      const centers = ids
+        .map((id) => allCellsMap.get(id)?.center)
+        .filter((center): center is { x: number; y: number } => Boolean(center));
+      if (centers.length === 0) {
+        const anchor = allCellsMap.get(cellId)?.center;
+        return anchor ? { x: anchor.x, y: anchor.y } : null;
+      }
+      return {
+        x: centers.reduce((sum, current) => sum + current.x, 0) / centers.length,
+        y: centers.reduce((sum, current) => sum + current.y, 0) / centers.length,
+      };
+    },
+    [allCellsMap],
+  );
+
   const { ghost, handlePointerMove, commitPlacement } = usePlacementController({ gridCells });
   const dragSession = useDecoStore((s) => s.dragSession);
   const startDragFromPlaced = useDecoStore((s) => s.startDragFromPlaced);
@@ -59,9 +81,17 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
     }
   }, [dragSession]);
 
-  const ghostVertices = ghost.ghostCellId
-    ? gridCells.find((c) => c.id === ghost.ghostCellId)?.vertices ?? null
-    : null;
+  const ghostCells = ghost.footprintCellIds.length
+    ? ghost.footprintCellIds
+        .map((id) => gridCells.find((c) => c.id === id) ?? null)
+        .filter((cell): cell is typeof gridCells[number] => Boolean(cell))
+    : ghost.ghostCellId
+      ? (() => {
+          const single = gridCells.find((c) => c.id === ghost.ghostCellId);
+          return single ? [single] : [];
+        })()
+      : [];
+  const ghostHighlight = ghostCells.map((cell) => ({ polygon: cell.vertices }));
 
   const projectToOverlay = (clientX: number, clientY: number) => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -146,7 +176,11 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
     >
-      <PlacementGrid gridLines={gridLines} highlight={ghostVertices ?? undefined} />
+      <PlacementGrid
+        gridLines={gridLines}
+        highlight={ghostHighlight.length ? ghostHighlight : undefined}
+        highlightState={ghost.isValid ? 'valid' : 'invalid'}
+      />
 
       {/* Items overlay layer aligned with SVG coordinate space */}
       <div
@@ -156,9 +190,14 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
         {/* Placeholder for item being moved */}
         {dragSession?.originalItem && (() => {
           const original = dragSession.originalItem;
-          const cell = allCellsMap.get(original.cellId);
           const src = itemImageById.get(original.itemId);
-          if (!cell || !src) return null;
+          const center = getFootprintCenter(
+            original.cellId,
+            original.xLength ?? 1,
+            original.yLength ?? 1,
+            original.footprintCellIds,
+          );
+          if (!center || !src) return null;
           return (
             <img
               key={`placeholder-${original.id}`}
@@ -166,8 +205,8 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
               alt={`${original.itemId}-placeholder`}
               className="absolute z-10 select-none pointer-events-none"
               style={{
-                left: cell.center.x,
-                top: cell.center.y,
+                left: center.x,
+                top: center.y,
                 transform: `translate(-50%, -50%) scale(${storeScale})`,
                 opacity: 0.25,
               }}
@@ -178,19 +217,25 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
 
         {/* Placed items */}
         {placedItems.map((pi) => {
-          const cell = allCellsMap.get(pi.cellId);
-          if (!cell) return null;
           const src = itemImageById.get(pi.itemId);
-          if (!src) return null;
-          const left = cell.center.x;
-          const top = cell.center.y;
+          const center = getFootprintCenter(
+            pi.cellId,
+            pi.xLength ?? 1,
+            pi.yLength ?? 1,
+            pi.footprintCellIds,
+          );
+          if (!center || !src) return null;
           return (
             <img
               key={`placed-${pi.id}`}
               src={src}
               alt={pi.itemId}
               className="absolute z-20 select-none cursor-pointer"
-              style={{ left, top, transform: `translate(-50%, -50%) scale(${storeScale})` }}
+              style={{
+                left: center.x,
+                top: center.y,
+                transform: `translate(-50%, -50%) scale(${storeScale})`,
+              }}
               draggable={false}
               data-deco-interactive="true"
               onMouseDown={(e) => {
@@ -221,12 +266,14 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
         <DragPreview
           dragSession={dragSession}
           ghostCellId={ghost.ghostCellId}
+          footprintCellIds={ghost.footprintCellIds}
           cellLookup={allCellsMap as Map<string, { center: { x: number; y: number } }>}
           itemImageById={itemImageById}
           scale={storeScale}
           onCommit={commitPlacement}
           onCancel={cancelDrag}
           onDelete={deleteDraggedItem}
+          isValidPlacement={ghost.isValid}
         />
       </div>
 

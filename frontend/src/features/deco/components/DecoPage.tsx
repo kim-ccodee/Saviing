@@ -53,7 +53,11 @@ const DecoPage = () => {
     if (targetGrid) {
       setGridType(targetGrid);
     }
-    startDragFromInventory(String(item.id), targetGrid);
+    startDragFromInventory(String(item.id), {
+      allowedGridType: targetGrid,
+      xLength: item.xLength,
+      yLength: item.yLength,
+    });
   };
 
   const openSaveModal = () => setIsSaveModalOpen(true);

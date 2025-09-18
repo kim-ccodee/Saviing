@@ -15,6 +15,9 @@ export interface PlacedItem {
   cellId: string; // from useGrid GridCell.id
   rotation: 0 | 90 | 180 | 270;
   layer?: string;
+  xLength: number;
+  yLength: number;
+  footprintCellIds?: string[];
 }
 
 export interface DragSession {
@@ -28,6 +31,11 @@ export interface DragSession {
   hoverCellId: string | null;
   /** Allowed grid layer for placement */
   allowedGridType: TabId | null;
+  /** Planned footprint size in grid cells (defaults to 1칸) */
+  xLength: number;
+  yLength: number;
+  /** Candidate footprint in grid cells */
+  footprintCellIds?: string[];
 }
 
 export interface DecoState {

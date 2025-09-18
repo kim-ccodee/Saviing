@@ -4,34 +4,48 @@ import type { DragSession } from '@/features/deco/types/deco.types';
 interface DragPreviewProps {
   dragSession: DragSession | null;
   ghostCellId: string | null;
+  footprintCellIds: string[];
   cellLookup: Map<string, { center: { x: number; y: number } }>;
   itemImageById: Map<string, string>;
   scale: number;
   onCommit: () => boolean;
   onCancel?: () => void;
   onDelete?: () => void;
+  isValidPlacement: boolean;
 }
 
 const DragPreviewComponent = ({
   dragSession,
   ghostCellId,
+  footprintCellIds,
   cellLookup,
   itemImageById,
   scale,
   onCommit,
   onCancel,
   onDelete,
+  isValidPlacement,
 }: DragPreviewProps) => {
   if (!dragSession || !ghostCellId) return null;
 
-  const cell = cellLookup.get(ghostCellId);
+  const footprintCenters = footprintCellIds
+    .map((id) => cellLookup.get(id)?.center)
+    .filter((center): center is { x: number; y: number } => Boolean(center));
+  const anchorCenter = cellLookup.get(ghostCellId)?.center ?? null;
+  const targetCenter = footprintCenters.length
+    ? {
+        x: footprintCenters.reduce((sum, cell) => sum + cell.x, 0) / footprintCenters.length,
+        y: footprintCenters.reduce((sum, cell) => sum + cell.y, 0) / footprintCenters.length,
+      }
+    : anchorCenter;
   const src = itemImageById.get(dragSession.itemId);
 
-  if (!cell || !src) return null;
+  if (!targetCenter || !src) return null;
 
   const handleCommit = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     event.preventDefault();
+    if (!isValidPlacement) return;
     onCommit();
   };
 
@@ -50,7 +64,7 @@ const DragPreviewComponent = ({
   return (
     <div
       className="absolute z-30"
-      style={{ left: cell.center.x, top: cell.center.y, transform: 'translate(-50%, -50%)' }}
+      style={{ left: targetCenter.x, top: targetCenter.y, transform: 'translate(-50%, -50%)' }}
       data-deco-interactive="true"
     >
       <div className="relative inline-block">
@@ -68,7 +82,8 @@ const DragPreviewComponent = ({
           <button
             type="button"
             onClick={handleCommit}
-            className="rounded bg-primary px-2 py-[2px] text-xs text-white shadow focus:outline-none focus:ring-1 focus:ring-primary active:scale-95 active:brightness-90 whitespace-nowrap"
+            className={`rounded px-2 py-[2px] text-xs text-white shadow focus:outline-none focus:ring-1 focus:ring-primary active:scale-95 whitespace-nowrap ${isValidPlacement ? 'bg-primary active:brightness-90' : 'bg-gray-400 opacity-70 cursor-not-allowed'}`}
+            disabled={!isValidPlacement}
           >
             배치
           </button>

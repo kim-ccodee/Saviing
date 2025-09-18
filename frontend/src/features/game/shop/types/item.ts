@@ -6,6 +6,9 @@ export interface Item {
   image: string;
   category: Tab;
   description: string;
+  /** 가로/세로로 몇 개의 그리드 셀을 차지하는지 (기본 1칸) */
+  xLength: number;
+  yLength: number;
 }
 
 // 탭/카테고리 상수 및 타입 -> 2가지 경우 가능(외부에서 가져온 벽/바닥 등 구조 | pet이라는 문자열)

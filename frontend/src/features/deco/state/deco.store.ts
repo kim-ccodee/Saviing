@@ -2,16 +2,24 @@ import { createStore } from 'zustand/vanilla';
 import { useStore } from 'zustand';
 import type { DragSession, DecoState, PlacedItem, RoomMeta } from '@/features/deco/types/deco.types';
 import type { TabId } from '@/features/game/shop/types/item';
+import { buildFootprint } from '@/features/deco/utils/grid';
 
 /**
  * 방꾸미기 MVP를 위한 전역 스토어
  * 페이지에서 최소한의 상태 유지
  */
+interface StartDragOptions {
+  allowedGridType?: TabId | null;
+  xLength?: number;
+  yLength?: number;
+  footprintCellIds?: string[];
+}
+
 interface DecoActions {
-  startDragFromInventory: (itemId: string, allowedGridType?: TabId | null) => void;
+  startDragFromInventory: (itemId: string, options?: StartDragOptions) => void;
   startDragFromPlaced: (placedId: string) => void;
   updateHoverCell: (cellId: string | null) => void;
-  commitPlacement: (cellId: string) => void;
+  commitPlacement: (cellId: string, footprintCellIds?: string[]) => void;
   cancelDrag: () => void;
   deleteDraggedItem: () => void;
   removeItem: (id: string) => void;
@@ -23,6 +31,8 @@ const initialRoom: RoomMeta = { cellSize: 1, layers: ['floor', 'leftWall', 'righ
 
 const createDragSession = (itemId: string, overrides?: Partial<DragSession>): DragSession => ({
   itemId,
+  xLength: 1,
+  yLength: 1,
   hoverCellId: null,
   allowedGridType: null,
   ...overrides,
@@ -36,23 +46,47 @@ export const decoStore = createStore<DecoStore>((set) => ({
   dragSession: null,
   scale: 1,
 
-  startDragFromInventory: (itemId, allowedGridType = null) => set(() => ({
-    dragSession: createDragSession(itemId, { allowedGridType }),
-  })),
+  startDragFromInventory: (itemId, options: StartDragOptions = {}) => set(() => {
+    const {
+      allowedGridType = null,
+      xLength = 1,
+      yLength = 1,
+      footprintCellIds,
+    } = options;
+    return {
+      dragSession: createDragSession(itemId, {
+        allowedGridType,
+        xLength,
+        yLength,
+        footprintCellIds,
+      }),
+    };
+  }),
 
   startDragFromPlaced: (placedId) => set((state) => {
     const found = state.placedItems.find((p) => p.id === placedId);
     if (!found) return state;
 
     const inferredGridType = (found.layer ?? found.cellId.split('-')[0]) as TabId;
+    const resolvedFootprint =
+      found.footprintCellIds && found.footprintCellIds.length > 0
+        ? found.footprintCellIds
+        : buildFootprint(found.cellId, found.xLength ?? 1, found.yLength ?? 1);
+    const originalItem: PlacedItem = {
+      ...found,
+      footprintCellIds: resolvedFootprint,
+    };
 
     return {
       placedItems: state.placedItems.filter((p) => p.id !== placedId),
       dragSession: createDragSession(found.itemId, {
         originPlacedId: found.id,
-        originalItem: found,
+        originalItem,
         hoverCellId: found.cellId,
         allowedGridType: inferredGridType,
+        xLength: found.xLength ?? 1,
+        yLength: found.yLength ?? 1,
+        footprintCellIds: resolvedFootprint,
       }),
     };
   }),
@@ -67,7 +101,7 @@ export const decoStore = createStore<DecoStore>((set) => ({
     };
   }),
 
-  commitPlacement: (cellId) => set((state) => {
+  commitPlacement: (cellId, footprintCellIds) => set((state) => {
     if (!state.dragSession) return state;
 
     const session = state.dragSession;
@@ -77,12 +111,24 @@ export const decoStore = createStore<DecoStore>((set) => ({
     }
 
     const id = session.originPlacedId ?? `${session.itemId}-${Date.now()}`;
+    const nextFootprint =
+      (footprintCellIds && footprintCellIds.length > 0
+        ? footprintCellIds
+        : session.footprintCellIds) ?? undefined;
+    const resolvedFootprint =
+      nextFootprint && nextFootprint.length > 0
+        ? nextFootprint
+        : buildFootprint(cellId, session.xLength ?? 1, session.yLength ?? 1);
+
     const item: PlacedItem = {
       id,
       itemId: session.itemId,
       cellId,
       rotation: session.originalItem?.rotation ?? 0,
       layer: targetGridType,
+      xLength: session.xLength ?? 1,
+      yLength: session.yLength ?? 1,
+      footprintCellIds: resolvedFootprint,
     };
 
     return {
