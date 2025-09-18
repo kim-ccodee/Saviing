@@ -2,8 +2,6 @@
  * Deco feature shared types (MVP)
  */
 
-export type DecoMode = 'idle' | 'move' | 'delete';
-
 export interface RoomMeta {
   /** Optional cell size hint if using logical grid coordinates */
   cellSize?: number;
@@ -19,14 +17,23 @@ export interface PlacedItem {
   layer?: string;
 }
 
+export interface DragSession {
+  /** Catalog id of the item being positioned */
+  itemId: string;
+  /** If moving an existing item, keep its instance id */
+  originPlacedId?: string;
+  /** Original item data for cancel flows */
+  originalItem?: PlacedItem;
+  /** Latest hovered cell id; null when off-grid */
+  hoverCellId: string | null;
+  /** Allowed grid layer for placement */
+  allowedGridType: TabId | null;
+}
+
 export interface DecoState {
   room: RoomMeta;
   placedItems: PlacedItem[];
-  mode: DecoMode;
-  /** Currently moving item image source by catalog id */
-  selectedItemId: string | null; // inventory catalog id
-  /** If moving an existing placed item, preserve its instance id */
-  movingPlacedId: string | null;
+  dragSession: DragSession | null;
   /** Global room scale for sizing placed and ghost items */
   scale: number;
 }

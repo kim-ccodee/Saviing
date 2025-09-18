@@ -10,6 +10,10 @@ interface UseGesturesProps {
   panEnabled?: boolean;
   /** 확대축소 기능 (마우스 휠이나 핀치 동작으로 줌) */
   zoomEnabled?: boolean;
+  /** 외부 드래그 세션이 진행 중인지 */
+  isDragging?: boolean;
+  /** 외부 드래그 상태가 변경될 때 통지 (옵션) */
+  onDragStateChange?: (isDragging: boolean) => void;
 }
 
 export const useGestures = ({
@@ -19,6 +23,8 @@ export const useGestures = ({
   maxScale = 4,
   panEnabled = true,
   zoomEnabled = true,
+  isDragging = false,
+  onDragStateChange,
 }: UseGesturesProps) => {
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -50,7 +56,7 @@ export const useGestures = ({
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLElement>) => {
-    if (!zoomEnabled) return;
+    if (!zoomEnabled || isDragging) return;
     e.preventDefault();
     const newScale = scale - e.deltaY * 0.001;
     const clampedScale = Math.min(Math.max(minScale, newScale), maxScale);
@@ -62,6 +68,7 @@ export const useGestures = ({
 
   const handleMouseDown = (e: React.MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement | null;
+    if (isDragging) return;
     if (target && target.closest('[data-deco-interactive="true"]')) return;
     if (panEnabled && scale > minScale) {
       isPanningRef.current = true;
@@ -89,6 +96,7 @@ export const useGestures = ({
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    if (isDragging) return;
     if (e.touches.length === 2) {
       if (!zoomEnabled) return;
       e.preventDefault();
@@ -110,6 +118,7 @@ export const useGestures = ({
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLElement>) => {
+    if (isDragging) return;
     if (e.touches.length === 2) {
       if (!zoomEnabled) return;
       e.preventDefault();
@@ -138,6 +147,17 @@ export const useGestures = ({
     const [touch1, touch2] = touchesArray;
     return Math.hypot(touch2.clientX - touch1.clientX, touch2.clientY - touch1.clientY);
   };
+
+  useEffect(() => {
+    onDragStateChange?.(isDragging);
+  }, [isDragging, onDragStateChange]);
+
+  useEffect(() => {
+    if (isDragging) {
+      isPanningRef.current = false;
+      if (containerRef.current) containerRef.current.style.cursor = 'default';
+    }
+  }, [isDragging, containerRef]);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -170,8 +190,7 @@ export const useGestures = ({
       element.removeEventListener('touchmove', onTouchMove);
       element.removeEventListener('touchend', onTouchEnd);
     };
-  }, [containerRef, scale, position, minScale, maxScale, panEnabled, zoomEnabled]);
+  }, [containerRef, scale, position, minScale, maxScale, panEnabled, zoomEnabled, isDragging]);
 
   return { scale, position };
 };
-

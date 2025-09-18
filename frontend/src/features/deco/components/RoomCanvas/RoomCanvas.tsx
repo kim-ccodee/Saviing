@@ -1,7 +1,8 @@
 import roomImage from '@/assets/room.png';
-import type { RefObject } from 'react';
-import { useMemo } from 'react';
+import type { RefObject, TouchEvent as ReactTouchEvent } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import PlacementGrid from './PlacementGrid';
+import DragPreview from './DragPreview';
 import type { TabId } from '@/features/game/shop/types/item';
 import { useGrid } from '@/features/game/room/hooks/useGrid';
 import { usePlacementController } from '@/features/deco/hooks/usePlacementController';
@@ -14,13 +15,14 @@ interface RoomCanvasProps {
   scale: number;
   position: { x: number; y: number };
   gridType: TabId | null;
+  onGridTypeChange?: (gridType: TabId) => void;
 }
 
 /**
  * Renders the room background image and the grid overlay.
  * MVP: items and ghost are omitted for now.
  */
-const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType }: RoomCanvasProps) => {
+const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridTypeChange }: RoomCanvasProps) => {
   const { gridLines, gridCells } = useGrid({
     scale,
     position,
@@ -43,32 +45,86 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType }: RoomC
   }, [leftAll.gridCells, rightAll.gridCells, floorAll.gridCells]);
 
   const { ghost, handlePointerMove, commitPlacement } = usePlacementController({ gridCells });
-  const setMode = useDecoStore((s) => s.setMode);
-  const setSelectedItemId = useDecoStore((s) => s.setSelectedItemId);
-  const beginMovePlaced = useDecoStore((s) => s.beginMovePlaced);
-  const removeItem = useDecoStore((s) => s.removeItem);
-  const mode = useDecoStore((s) => s.mode);
+  const dragSession = useDecoStore((s) => s.dragSession);
+  const startDragFromPlaced = useDecoStore((s) => s.startDragFromPlaced);
   const placedItems = useDecoStore((s) => s.placedItems);
-  const selectedItemId = useDecoStore((s) => s.selectedItemId);
   const storeScale = useDecoStore((s) => s.scale);
+  const cancelDrag = useDecoStore((s) => s.cancelDrag);
+  const deleteDraggedItem = useDecoStore((s) => s.deleteDraggedItem);
+  const isPointerActiveRef = useRef(false);
+
+  useEffect(() => {
+    if (!dragSession) {
+      isPointerActiveRef.current = false;
+    }
+  }, [dragSession]);
 
   const ghostVertices = ghost.ghostCellId
     ? gridCells.find((c) => c.id === ghost.ghostCellId)?.vertices ?? null
     : null;
 
-  const onMove = (e: React.MouseEvent) => {
+  const projectToOverlay = (clientX: number, clientY: number) => {
     const rect = containerRef.current?.getBoundingClientRect();
     const cw = containerRef.current?.clientWidth ?? 0;
     const ch = containerRef.current?.clientHeight ?? 0;
-    const overlayX = rect ? e.clientX - rect.left + cw : e.clientX;
-    const overlayY = rect ? e.clientY - rect.top + ch : e.clientY;
+    const overlayX = rect ? clientX - rect.left + cw : clientX;
+    const overlayY = rect ? clientY - rect.top + ch : clientY;
     handlePointerMove(overlayX, overlayY);
   };
-  const onClick = () => {
-    const ok = commitPlacement();
-    if (ok) {
-      setMode('idle');
-      setSelectedItemId(null);
+
+  const onMouseDown = (e: React.MouseEvent) => {
+    if (!dragSession) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('[data-deco-control="true"]')) return;
+    e.preventDefault();
+    isPointerActiveRef.current = true;
+    projectToOverlay(e.clientX, e.clientY);
+  };
+
+  const onMouseMove = (e: React.MouseEvent) => {
+    if (!dragSession || !isPointerActiveRef.current) return;
+    projectToOverlay(e.clientX, e.clientY);
+  };
+
+  const releasePointer = () => {
+    isPointerActiveRef.current = false;
+  };
+
+  const onMouseUp = () => {
+    if (!dragSession) return;
+    releasePointer();
+  };
+
+  const onMouseLeave = () => {
+    releasePointer();
+  };
+
+  const activeTouchIdRef = useRef<number | null>(null);
+
+  const onTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (!dragSession) return;
+    if (e.touches.length !== 1) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('[data-deco-control="true"]')) return;
+    const touch = e.touches[0];
+    activeTouchIdRef.current = touch.identifier;
+    isPointerActiveRef.current = true;
+    projectToOverlay(touch.clientX, touch.clientY);
+  };
+
+  const onTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (!dragSession || activeTouchIdRef.current === null) return;
+    const touch = Array.from(e.touches).find((t) => t.identifier === activeTouchIdRef.current);
+    if (!touch) return;
+    projectToOverlay(touch.clientX, touch.clientY);
+  };
+
+  const onTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (activeTouchIdRef.current === null) return;
+    const stillActive = Array.from(e.touches).some((t) => t.identifier === activeTouchIdRef.current);
+    if (!stillActive) {
+      activeTouchIdRef.current = null;
+      releasePointer();
     }
   };
 
@@ -80,7 +136,16 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType }: RoomC
   // no-op: previously used helper for cell-centered rendering (kept for reference)
 
   return (
-    <div className="relative" onMouseMove={onMove} onClick={onClick}>
+    <div
+      className="relative"
+      onMouseDown={onMouseDown}
+      onMouseMove={onMouseMove}
+      onMouseUp={onMouseUp}
+      onMouseLeave={onMouseLeave}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+    >
       <PlacementGrid gridLines={gridLines} highlight={ghostVertices ?? undefined} />
 
       {/* Items overlay layer aligned with SVG coordinate space */}
@@ -88,6 +153,29 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType }: RoomC
         className="absolute z-20"
         style={{ width: '300%', height: '300%', left: '-100%', top: '-100%' }}
       >
+        {/* Placeholder for item being moved */}
+        {dragSession?.originalItem && (() => {
+          const original = dragSession.originalItem;
+          const cell = allCellsMap.get(original.cellId);
+          const src = itemImageById.get(original.itemId);
+          if (!cell || !src) return null;
+          return (
+            <img
+              key={`placeholder-${original.id}`}
+              src={src}
+              alt={`${original.itemId}-placeholder`}
+              className="absolute z-10 select-none pointer-events-none"
+              style={{
+                left: cell.center.x,
+                top: cell.center.y,
+                transform: `translate(-50%, -50%) scale(${storeScale})`,
+                opacity: 0.25,
+              }}
+              draggable={false}
+            />
+          );
+        })()}
+
         {/* Placed items */}
         {placedItems.map((pi) => {
           const cell = allCellsMap.get(pi.cellId);
@@ -105,35 +193,41 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType }: RoomC
               style={{ left, top, transform: `translate(-50%, -50%) scale(${storeScale})` }}
               draggable={false}
               data-deco-interactive="true"
-              onClick={(e) => {
+              onMouseDown={(e) => {
                 e.stopPropagation();
-                if (mode === 'move') {
-                  beginMovePlaced(pi.id);
-                } else if (mode === 'delete') {
-                  removeItem(pi.id);
-                }
+                if (dragSession) return;
+                const inferredGridType = pi.cellId.split('-')[0] as TabId;
+                onGridTypeChange?.(inferredGridType);
+                startDragFromPlaced(pi.id);
+                isPointerActiveRef.current = true;
+                projectToOverlay(e.clientX, e.clientY);
+              }}
+              onTouchStart={(e) => {
+                e.stopPropagation();
+                if (dragSession) return;
+                if (e.touches.length !== 1) return;
+                const inferredGridType = pi.cellId.split('-')[0] as TabId;
+                onGridTypeChange?.(inferredGridType);
+                startDragFromPlaced(pi.id);
+                const touch = e.touches[0];
+                activeTouchIdRef.current = touch.identifier;
+                isPointerActiveRef.current = true;
+                projectToOverlay(touch.clientX, touch.clientY);
               }}
             />
           );
         })}
 
-        {/* Ghost item (semi-transparent), snapped to highlighted cell center */}
-        {selectedItemId && ghost.ghostCellId && (() => {
-          const src = itemImageById.get(selectedItemId);
-          const cell = allCellsMap.get(ghost.ghostCellId);
-          if (!src || !cell) return null;
-          const left = cell.center.x;
-          const top = cell.center.y;
-          return (
-            <img
-              src={src}
-              alt={selectedItemId}
-              className="absolute z-10 select-none pointer-events-none"
-              style={{ left, top, transform: `translate(-50%, -50%) scale(${storeScale})`, opacity: 0.6 }}
-              draggable={false}
-            />
-          );
-        })()}
+        <DragPreview
+          dragSession={dragSession}
+          ghostCellId={ghost.ghostCellId}
+          cellLookup={allCellsMap as Map<string, { center: { x: number; y: number } }>}
+          itemImageById={itemImageById}
+          scale={storeScale}
+          onCommit={commitPlacement}
+          onCancel={cancelDrag}
+          onDelete={deleteDraggedItem}
+        />
       </div>
 
       <img

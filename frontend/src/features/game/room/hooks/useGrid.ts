@@ -79,118 +79,135 @@ export const useGrid = ({
   useEffect(() => {
     const corners = gridType ? AREAS_CONFIG[gridType as GridType] : undefined;
 
-    if (!corners || !roomImageRef.current || !containerRef.current) {
+    const imageElement = roomImageRef.current;
+    const containerElement = containerRef.current;
+
+    if (!corners || !imageElement || !containerElement) {
       setGridLines([]);
       setGridCells([]);
       return;
     }
 
-    const imageElement = roomImageRef.current;
-    const containerElement = containerRef.current;
-    const newLines: Line[] = [];
-    const newCells: GridCell[] = [];
+    const computeGrid = () => {
+      if (!roomImageRef.current || !containerRef.current) return;
 
-    // 1. 이미지 자체를 기준으로 한 꼭짓점들의 상대 좌표 계산
-    const [tl_rel, tr_rel, br_rel, bl_rel] = corners.map(p => ({
-      x: imageElement.offsetWidth * p.x,
-      y: imageElement.offsetHeight * p.y,
-    }));
+      const imgWidth = roomImageRef.current.offsetWidth;
+      const imgHeight = roomImageRef.current.offsetHeight;
 
-    // 2. 상대 좌표를 기준으로 그리드 라인과 셀을 생성
-    for (let i = 0; i <= GRID_DIVISIONS; i++) {
-      const t = i / GRID_DIVISIONS;
-
-      const p1 = lerp(bl_rel, tl_rel, t);
-      const p2 = lerp(br_rel, tr_rel, t);
-      newLines.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y });
-
-      const p3 = lerp(tl_rel, tr_rel, t);
-      const p4 = lerp(bl_rel, br_rel, t);
-      newLines.push({ x1: p3.x, y1: p3.y, x2: p4.x, y2: p4.y });
-    }
-
-    for (let i = 0; i < GRID_DIVISIONS; i++) {
-      // col
-      for (let j = 0; j < GRID_DIVISIONS; j++) {
-        // row
-        const t_col_start = i / GRID_DIVISIONS;
-        const t_col_end = (i + 1) / GRID_DIVISIONS;
-        const t_row_start = j / GRID_DIVISIONS;
-        const t_row_end = (j + 1) / GRID_DIVISIONS;
-
-        const p_tl1 = lerp(bl_rel, tl_rel, t_row_end);
-        const p_tl2 = lerp(br_rel, tr_rel, t_row_end);
-        const tl = lerp(p_tl1, p_tl2, t_col_start);
-
-        const p_tr1 = lerp(bl_rel, tl_rel, t_row_end);
-        const p_tr2 = lerp(br_rel, tr_rel, t_row_end);
-        const tr = lerp(p_tr1, p_tr2, t_col_end);
-
-        const p_bl1 = lerp(bl_rel, tl_rel, t_row_start);
-        const p_bl2 = lerp(br_rel, tr_rel, t_row_start);
-        const bl = lerp(p_bl1, p_bl2, t_col_start);
-
-        const p_br1 = lerp(bl_rel, tl_rel, t_row_start);
-        const p_br2 = lerp(br_rel, tr_rel, t_row_start);
-        const br = lerp(p_br1, p_br2, t_col_end);
-
-        newCells.push({
-          id: `${gridType}-${i}-${j}`,
-          gridType: gridType as GridType,
-          center: { x: 0, y: 0 },
-          vertices: [tl, tr, br, bl] as [Point, Point, Point, Point],
-        });
+      if (imgWidth === 0 || imgHeight === 0) {
+        return;
       }
+
+      const newLines: Line[] = [];
+      const newCells: GridCell[] = [];
+
+      const [tl_rel, tr_rel, br_rel, bl_rel] = corners.map(p => ({
+        x: imgWidth * p.x,
+        y: imgHeight * p.y,
+      }));
+
+      for (let i = 0; i <= GRID_DIVISIONS; i++) {
+        const t = i / GRID_DIVISIONS;
+
+        const p1 = lerp(bl_rel, tl_rel, t);
+        const p2 = lerp(br_rel, tr_rel, t);
+        newLines.push({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y });
+
+        const p3 = lerp(tl_rel, tr_rel, t);
+        const p4 = lerp(bl_rel, br_rel, t);
+        newLines.push({ x1: p3.x, y1: p3.y, x2: p4.x, y2: p4.y });
+      }
+
+      for (let i = 0; i < GRID_DIVISIONS; i++) {
+        for (let j = 0; j < GRID_DIVISIONS; j++) {
+          const t_col_start = i / GRID_DIVISIONS;
+          const t_col_end = (i + 1) / GRID_DIVISIONS;
+          const t_row_start = j / GRID_DIVISIONS;
+          const t_row_end = (j + 1) / GRID_DIVISIONS;
+
+          const p_tl1 = lerp(bl_rel, tl_rel, t_row_end);
+          const p_tl2 = lerp(br_rel, tr_rel, t_row_end);
+          const tl = lerp(p_tl1, p_tl2, t_col_start);
+
+          const p_tr1 = lerp(bl_rel, tl_rel, t_row_end);
+          const p_tr2 = lerp(br_rel, tr_rel, t_row_end);
+          const tr = lerp(p_tr1, p_tr2, t_col_end);
+
+          const p_bl1 = lerp(bl_rel, tl_rel, t_row_start);
+          const p_bl2 = lerp(br_rel, tr_rel, t_row_start);
+          const bl = lerp(p_bl1, p_bl2, t_col_start);
+
+          const p_br1 = lerp(bl_rel, tl_rel, t_row_start);
+          const p_br2 = lerp(br_rel, tr_rel, t_row_start);
+          const br = lerp(p_br1, p_br2, t_col_end);
+
+          newCells.push({
+            id: `${gridType}-${i}-${j}`,
+            gridType: gridType as GridType,
+            center: { x: 0, y: 0 },
+            vertices: [tl, tr, br, bl] as [Point, Point, Point, Point],
+          });
+        }
+      }
+
+      const imageWidth = imgWidth;
+      const imageHeight = imgHeight;
+      const containerWidth = containerElement.offsetWidth;
+      const containerHeight = containerElement.offsetHeight;
+
+      const transformPoint = (p: Point) => ({
+        x:
+          (p.x - imageWidth / 2) * scale +
+          imageWidth / 2 +
+          position.x +
+          containerWidth,
+        y:
+          (p.y - imageHeight / 2) * scale +
+          imageHeight / 2 +
+          position.y +
+          containerHeight,
+      });
+
+      const finalLines = newLines.map(line => ({
+        x1: transformPoint({ x: line.x1, y: line.y1 }).x,
+        y1: transformPoint({ x: line.x1, y: line.y1 }).y,
+        x2: transformPoint({ x: line.x2, y: line.y2 }).x,
+        y2: transformPoint({ x: line.x2, y: line.y2 }).y,
+      }));
+
+      const finalCells = newCells.map(cell => {
+        const [tl, tr, br, bl] = cell.vertices.map(transformPoint) as [
+          Point,
+          Point,
+          Point,
+          Point,
+        ];
+        return {
+          ...cell,
+          vertices: [tl, tr, br, bl] as [Point, Point, Point, Point],
+          center: {
+            x: (tl.x + tr.x + br.x + bl.x) / 4,
+            y: (tl.y + tr.y + br.y + bl.y) / 4,
+          },
+        };
+      });
+
+      setGridLines(finalLines);
+      setGridCells(finalCells);
+    };
+
+    if (!imageElement.complete || imageElement.naturalWidth === 0 || imageElement.offsetWidth === 0) {
+      const handleLoad = () => {
+        computeGrid();
+      };
+      imageElement.addEventListener('load', handleLoad);
+
+      return () => {
+        imageElement.removeEventListener('load', handleLoad);
+      };
     }
 
-    // 점의 좌표를 이미지 중심 기준으로 변경 -> 이미지 중심 기준으로 확대/축소
-    const imageWidth = imageElement.offsetWidth;
-    const imageHeight = imageElement.offsetHeight;
-    const containerWidth = containerElement.offsetWidth;
-    const containerHeight = containerElement.offsetHeight;
-
-    const transformPoint = (p: Point) => ({
-      // 변경된 좌표에 scale 곱해서 확대축소 효과 + 이미지너비/2해서 다시 이미지 원래 중심 좌표로 되돌리기
-      // + 이미지의 이동과 컨테이너의 위치(시작점 기준으로 계산하기 위해)를 더해 최종적으로 화면에 표시될 절대 좌표 계산
-      x:
-        (p.x - imageWidth / 2) * scale +
-        imageWidth / 2 +
-        position.x +
-        containerWidth,
-      y:
-        (p.y - imageHeight / 2) * scale +
-        imageHeight / 2 +
-        position.y +
-        containerHeight,
-    });
-
-    // 3. 생성된 모든 라인과 셀에 scale, position 및 화면 위치 변환을 적용
-    const finalLines = newLines.map(line => ({
-      x1: transformPoint({ x: line.x1, y: line.y1 }).x,
-      y1: transformPoint({ x: line.x1, y: line.y1 }).y,
-      x2: transformPoint({ x: line.x2, y: line.y2 }).x,
-      y2: transformPoint({ x: line.x2, y: line.y2 }).y,
-    }));
-
-    const finalCells = newCells.map(cell => {
-      const [tl, tr, br, bl] = cell.vertices.map(transformPoint) as [
-        Point,
-        Point,
-        Point,
-        Point,
-      ];
-      return {
-        ...cell,
-        vertices: [tl, tr, br, bl] as [Point, Point, Point, Point],
-        center: {
-          x: (tl.x + tr.x + br.x + bl.x) / 4,
-          y: (tl.y + tr.y + br.y + bl.y) / 4,
-        },
-      };
-    });
-
-    setGridLines(finalLines);
-    setGridCells(finalCells);
+    computeGrid();
   }, [gridType, scale, position, roomImageRef, containerRef]);
 
   return { gridLines, gridCells };

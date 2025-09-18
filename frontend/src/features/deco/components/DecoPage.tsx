@@ -23,13 +23,14 @@ const DecoPage = () => {
   // 제스처
   const containerRef = useRef<HTMLDivElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
-  const mode = useDecoStore((s) => s.mode);
-  const panEnabled = mode === 'idle';
+  const dragSession = useDecoStore((s) => s.dragSession);
+  const panEnabled = !dragSession;
   const { scale, position } = useGestures({
     containerRef,
     targetRef: imageRef,
     panEnabled,
     zoomEnabled: panEnabled,
+    isDragging: Boolean(dragSession),
   });
 
   // 전역 deco store에 스케일 동기화 -> 아이템 크기 자동 조절
@@ -38,30 +39,27 @@ const DecoPage = () => {
     setScale(scale);
   }, [scale, setScale]);
 
-  const beginMoveFromInventory = useDecoStore((s) => s.beginMoveFromInventory);
+  const startDragFromInventory = useDecoStore((s) => s.startDragFromInventory);
+  const cancelDrag = useDecoStore((s) => s.cancelDrag);
 
-  // 영역 카테고리(왼쪽벽 등) 변경 시, 활성화된 고스트 모드/이동 선택 해제
-  const resetMode = useDecoStore((s) => s.setMode);
-  const resetSelected = useDecoStore((s) => s.setSelectedItemId);
-  const resetMovingId = useDecoStore((s) => s.setMovingPlacedId);
+  // 영역 카테고리(왼쪽벽 등) 변경 시, 활성화된 드래그 세션 초기화
   useEffect(() => {
-    resetSelected(null);
-    resetMovingId(null);
-    resetMode('idle');
-  }, [gridType, resetMode, resetSelected, resetMovingId]);
+    cancelDrag();
+  }, [gridType, cancelDrag]);
 
   const handleItemSelect = (item: Item) => {
     const tabInfo = TABS.find((tab) => tab.name === item.category);
-    if (tabInfo) {
-      setGridType(tabInfo.id);
+    const targetGrid = tabInfo?.id ?? null;
+    if (targetGrid) {
+      setGridType(targetGrid);
     }
-    beginMoveFromInventory(String(item.id));
+    startDragFromInventory(String(item.id), targetGrid);
   };
 
   const openSaveModal = () => setIsSaveModalOpen(true);
   const closeSaveModal = () => setIsSaveModalOpen(false);
   const handleSave = () => {
-    console.log("Saving...");
+    console.log('Saving...');
     closeSaveModal();
   };
 
@@ -95,21 +93,22 @@ const DecoPage = () => {
         <div className="flex flex-1 flex-col">
           {/* RoomCanvas 래핑하는 제스처 컨테이너 */}
           <div className="flex flex-1 flex-col">
-          {/* RoomCanvas 래핑하는 제스처 컨테이너 */}
-          <div
-            ref={containerRef}
-            className="relative z-0 flex-1 touch-none"
-            style={{ cursor: mode === 'idle' && scale > 1 ? 'grab' : 'default' }}
-          >
-            <RoomCanvas
-              containerRef={containerRef}
-              imageRef={imageRef}
-              scale={scale}
-              position={position}
-              gridType={gridType}
-            />
+            {/* RoomCanvas 래핑하는 제스처 컨테이너 */}
+            <div
+              ref={containerRef}
+              className="relative z-0 flex-1 touch-none"
+              style={{ cursor: !dragSession && scale > 1 ? 'grab' : 'default' }}
+            >
+              <RoomCanvas
+                containerRef={containerRef}
+                imageRef={imageRef}
+                scale={scale}
+                position={position}
+                gridType={gridType}
+                onGridTypeChange={setGridType}
+              />
+            </div>
           </div>
-        </div>
 
           <div className="flex-grow" />
 
