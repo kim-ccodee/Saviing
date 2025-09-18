@@ -24,13 +24,22 @@ interface RoomCanvasProps {
   position: { x: number; y: number };
   gridType: TabId | null;
   onGridTypeChange?: (gridType: TabId) => void;
+  onAutoPlacementFail?: () => void;
 }
 
 /**
  * Renders the room background image and the grid overlay.
  * MVP: items and ghost are omitted for now.
  */
-const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridTypeChange }: RoomCanvasProps) => {
+const RoomCanvas = ({
+  containerRef,
+  imageRef,
+  scale,
+  position,
+  gridType,
+  onGridTypeChange,
+  onAutoPlacementFail,
+}: RoomCanvasProps) => {
   const { surfacePolygon, gridCells } = useGrid({
     scale,
     position,
@@ -73,7 +82,10 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
     [allCellsMap],
   );
 
-  const { ghost, handlePointerMove, commitPlacement } = usePlacementController({ gridCells });
+  const { ghost, handlePointerMove, commitPlacement } = usePlacementController({
+    gridCells,
+    onAutoPlacementFail,
+  });
   const dragSession = useDecoStore((s) => s.dragSession);
   const roomLayers = useDecoStore((s) => s.room.layers ?? []);
   const startDragFromPlaced = useDecoStore((s) => s.startDragFromPlaced);

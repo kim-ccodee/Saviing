@@ -6,7 +6,7 @@ import Coin from '@/features/game/shared/components/Coin';
 import GameBackground from '@/features/game/shared/components/GameBackground';
 import { PAGE_PATH } from '@/shared/constants/path';
 import { useNavigate } from 'react-router-dom';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGestures } from '@/features/game/room/hooks/useGestures';
 import { useDecoStore } from '@/features/deco/state/deco.store';
 import { TABS, type Item, type TabId } from '@/features/game/shop/types/item';
@@ -14,11 +14,13 @@ import RoomCanvas from '@/features/deco/components/RoomCanvas/RoomCanvas';
 import InventoryPanel from '@/features/deco/components/InventoryPanel';
 import Toolbar from '@/features/deco/components/Toolbar';
 import { SaveModal } from '@/features/game/room/components/SaveModal';
+import { PlacementBlockedModal } from '@/features/deco/components/PlacementBlockedModal';
 
 const DecoPage = () => {
   const navigate = useNavigate();
   const [gridType, setGridType] = useState<TabId | null>(null);
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
+  const [isPlacementBlockedOpen, setIsPlacementBlockedOpen] = useState(false);
 
   // 제스처
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -47,7 +49,17 @@ const DecoPage = () => {
     cancelDrag();
   }, [gridType, cancelDrag]);
 
+  const handlePlacementBlocked = useCallback(() => {
+    cancelDrag();
+    setIsPlacementBlockedOpen(true);
+  }, [cancelDrag]);
+
+  const closePlacementBlockedModal = useCallback(() => {
+    setIsPlacementBlockedOpen(false);
+  }, []);
+
   const handleItemSelect = (item: Item) => {
+    setIsPlacementBlockedOpen(false);
     const tabInfo = TABS.find((tab) => tab.name === item.category);
     const targetGrid = tabInfo?.id ?? null;
     if (targetGrid) {
@@ -112,6 +124,7 @@ const DecoPage = () => {
                 position={position}
                 gridType={gridType}
                 onGridTypeChange={setGridType}
+                onAutoPlacementFail={handlePlacementBlocked}
               />
             </div>
           </div>
@@ -132,6 +145,10 @@ const DecoPage = () => {
         isOpen={isSaveModalOpen}
         onClose={closeSaveModal}
         onSave={handleSave}
+      />
+      <PlacementBlockedModal
+        isOpen={isPlacementBlockedOpen}
+        onClose={closePlacementBlockedModal}
       />
     </div>
   );
