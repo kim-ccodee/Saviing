@@ -7,7 +7,12 @@ export const useRoomStore = <T,>(selector: (state: { addItem: (item: any) => voi
   const state = {
     addItem: (item: any) => {
       const id = String(item?.id ?? 'unknown');
-      decoStore.getState().beginMoveFromInventory(id);
+      const { mode, showDialog, beginMoveFromInventory } = decoStore.getState() as any;
+      if (mode === 'move') {
+        showDialog('배치 중에는 인벤토리를 사용할 수 없습니다.');
+        return;
+      }
+      beginMoveFromInventory(id);
     },
   };
   return selector(state);

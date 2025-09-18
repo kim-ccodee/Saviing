@@ -29,4 +29,10 @@ export interface DecoState {
   movingPlacedId: string | null;
   /** Global room scale for sizing placed and ghost items */
   scale: number;
+  /** Current ghost cell id while moving */
+  ghostCellId: string | null;
+  /** Remembers last placed cell per catalog itemId */
+  lastCellByItemId: Record<string, string>;
+  /** 전역 다이얼로그 상태 */
+  dialog: { open: boolean; message: string };
 }

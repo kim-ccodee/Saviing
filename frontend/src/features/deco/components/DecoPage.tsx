@@ -10,7 +10,7 @@ import { useDecoStore } from '@/features/deco/state/deco.store';
 import type { TabId } from '@/features/game/shop/types/item';
 import RoomCanvas from '@/features/deco/components/RoomCanvas/RoomCanvas';
 import InventoryPanel from '@/features/deco/components/InventoryPanel';
-import Toolbar from '@/features/deco/components/Toolbar';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/components/ui/dialog';
 
 /**
  * Deco page (MVP)
@@ -71,16 +71,13 @@ const DecoPage = () => {
           </button>
         </div>
 
-        {/* Toolbar */}
-        <div className="relative z-10">
-          <Toolbar />
-        </div>
+        {/* 모드 버튼 제거됨 */}
 
         <div className="flex flex-1 flex-col">
           {/* Gesture container wraps RoomCanvas */}
           <div
             ref={containerRef}
-            className="relative touch-none overflow-hidden"
+            className="relative z-40 touch-none overflow-hidden"
             style={{ cursor: panEnabled && scale > 1 ? 'grab' : 'default' }}
           >
             <RoomCanvas
@@ -99,9 +96,45 @@ const DecoPage = () => {
             <InventoryPanel onCategoryClick={setGridType} />
           </div>
         </div>
+
+        {/* 배치 중 상호작용 차단 오버레이 + 안내 */}
+        {mode === 'move' && (
+          <OverlayBlocker />
+        )}
       </div>
+
+      {/* 전역 다이얼로그 */}
+      <GlobalDialog />
     </div>
   );
 };
 
 export default DecoPage;
+
+// 내부 전역 다이얼로그 컴포넌트
+function GlobalDialog() {
+  const open = useDecoStore(s => s.dialog.open);
+  const message = useDecoStore(s => s.dialog.message);
+  const hideDialog = useDecoStore(s => s.hideDialog);
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) hideDialog(); }}>
+      <DialogContent showCloseButton>
+        <DialogHeader>
+          <DialogTitle>알림</DialogTitle>
+          <DialogDescription>{message}</DialogDescription>
+        </DialogHeader>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function OverlayBlocker() {
+  const showDialog = useDecoStore(s => s.showDialog);
+  return (
+    <div
+      className="fixed inset-0 z-30"
+      onClick={() => showDialog('배치 중에는 다른 요소와 상호작용할 수 없습니다.')}
+      aria-hidden="true"
+    />
+  );
+}

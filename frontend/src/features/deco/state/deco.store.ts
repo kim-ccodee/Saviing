@@ -17,6 +17,9 @@ interface DecoActions {
   beginMovePlaced: (placedId: string) => void;
   commitMove: (cellId: string) => void;
   setScale: (scale: number) => void;
+  setGhostCell: (cellId: string | null) => void;
+  showDialog: (message: string) => void;
+  hideDialog: () => void;
 }
 
 const initialRoom: RoomMeta = { cellSize: 1, layers: ['floor', 'leftWall', 'rightWall'] };
@@ -30,14 +33,22 @@ export const decoStore = createStore<DecoStore>((set) => ({
   selectedItemId: null,
   movingPlacedId: null,
   scale: 1,
+  ghostCellId: null,
+  lastCellByItemId: {},
+  dialog: { open: false, message: '' },
 
   setMode: (mode) => set({ mode }),
   setSelectedItemId: (id) => set({ selectedItemId: id }),
   setMovingPlacedId: (id) => set({ movingPlacedId: id }),
   placeItem: (item) => set((state) => ({ placedItems: [...state.placedItems, item] })),
   removeItem: (id) => set((state) => ({ placedItems: state.placedItems.filter((i) => i.id !== id) })),
-  reset: () => set({ room: initialRoom, placedItems: [], mode: 'idle', selectedItemId: null }),
-  beginMoveFromInventory: (itemId) => set({ mode: 'move', selectedItemId: itemId, movingPlacedId: null }),
+  reset: () => set({ room: initialRoom, placedItems: [], mode: 'idle', selectedItemId: null, movingPlacedId: null, ghostCellId: null, lastCellByItemId: {} }),
+  beginMoveFromInventory: (itemId) => set((state) => ({
+    mode: 'move',
+    selectedItemId: itemId,
+    movingPlacedId: null,
+    ghostCellId: state.lastCellByItemId[itemId] ?? null,
+  })),
   beginMovePlaced: (placedId) => set((state) => {
     const found = state.placedItems.find((p) => p.id === placedId);
     if (!found) return state;
@@ -46,6 +57,7 @@ export const decoStore = createStore<DecoStore>((set) => ({
       selectedItemId: found.itemId,
       movingPlacedId: found.id,
       placedItems: state.placedItems.filter((p) => p.id !== placedId),
+      ghostCellId: found.cellId,
     };
   }),
   commitMove: (cellId) => set((state) => {
@@ -57,9 +69,14 @@ export const decoStore = createStore<DecoStore>((set) => ({
       mode: 'idle',
       selectedItemId: null,
       movingPlacedId: null,
+      ghostCellId: null,
+      lastCellByItemId: { ...state.lastCellByItemId, [item.itemId]: cellId },
     };
   }),
   setScale: (scale) => set({ scale }),
+  setGhostCell: (cellId) => set({ ghostCellId: cellId }),
+  showDialog: (message) => set({ dialog: { open: true, message } }),
+  hideDialog: () => set({ dialog: { open: false, message: '' } }),
 }));
 
 export const useDecoStore = <T,>(selector: (state: DecoStore) => T) => useStore(decoStore, selector);
