@@ -18,6 +18,8 @@ export interface PlacedItem {
   xLength: number;
   yLength: number;
   footprintCellIds?: string[];
+  offsetX?: number;
+  offsetY?: number;
 }
 
 export interface DragSession {
@@ -36,6 +38,9 @@ export interface DragSession {
   yLength: number;
   /** Candidate footprint in grid cells */
   footprintCellIds?: string[];
+  /** Rendering offset applied on top of footprint centers */
+  offsetX?: number;
+  offsetY?: number;
 }
 
 export interface DecoState {

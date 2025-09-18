@@ -8,6 +8,10 @@ interface DragPreviewProps {
   cellLookup: Map<string, { center: { x: number; y: number } }>;
   itemImageById: Map<string, string>;
   scale: number;
+  resolveOffsets: (itemId: string, fallback?: { offsetX?: number; offsetY?: number }) => {
+    offsetX: number;
+    offsetY: number;
+  };
   onCommit: () => boolean;
   onCancel?: () => void;
   onDelete?: () => void;
@@ -21,6 +25,7 @@ const DragPreviewComponent = ({
   cellLookup,
   itemImageById,
   scale,
+  resolveOffsets,
   onCommit,
   onCancel,
   onDelete,
@@ -41,6 +46,16 @@ const DragPreviewComponent = ({
   const src = itemImageById.get(dragSession.itemId);
 
   if (!targetCenter || !src) return null;
+
+  const { offsetX, offsetY } = resolveOffsets(dragSession.itemId, {
+    offsetX: dragSession.offsetX,
+    offsetY: dragSession.offsetY,
+  });
+  const adjustedCenter = {
+    x: targetCenter.x + offsetX * scale,
+    y: targetCenter.y + offsetY * scale,
+  };
+  const previewOpacity = isValidPlacement ? 0.6 : 0.3;
 
   const handleCommit = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -64,7 +79,7 @@ const DragPreviewComponent = ({
   return (
     <div
       className="absolute z-30"
-      style={{ left: targetCenter.x, top: targetCenter.y, transform: 'translate(-50%, -50%)' }}
+      style={{ left: adjustedCenter.x, top: adjustedCenter.y, transform: 'translate(-50%, -50%)' }}
       data-deco-interactive="true"
     >
       <div className="relative inline-block">
@@ -72,7 +87,11 @@ const DragPreviewComponent = ({
           src={src}
           alt={dragSession.itemId}
           className="block pointer-events-none select-none"
-          style={{ transform: `scale(${scale})`, transformOrigin: 'center center' }}
+          style={{
+            transform: `scale(${scale})`,
+            transformOrigin: 'center center',
+            opacity: previewOpacity,
+          }}
           draggable={false}
         />
         <div

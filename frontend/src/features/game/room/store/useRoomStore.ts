@@ -9,10 +9,14 @@ export const useRoomStore = <T,>(selector: (state: { addItem: (item: any) => voi
       const id = String(item?.id ?? 'unknown');
       const xLength = Number(item?.xLength) || 1;
       const yLength = Number(item?.yLength) || 1;
+      const offsetX = Number(item?.offsetX) || 0;
+      const offsetY = Number(item?.offsetY) || 0;
       decoStore.getState().startDragFromInventory(id, {
         allowedGridType: null,
         xLength,
         yLength,
+        offsetX,
+        offsetY,
       });
     },
   };

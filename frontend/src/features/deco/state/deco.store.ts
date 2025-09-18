@@ -13,6 +13,8 @@ interface StartDragOptions {
   xLength?: number;
   yLength?: number;
   footprintCellIds?: string[];
+  offsetX?: number;
+  offsetY?: number;
 }
 
 interface DecoActions {
@@ -35,6 +37,8 @@ const createDragSession = (itemId: string, overrides?: Partial<DragSession>): Dr
   yLength: 1,
   hoverCellId: null,
   allowedGridType: null,
+  offsetX: 0,
+  offsetY: 0,
   ...overrides,
 });
 
@@ -52,6 +56,8 @@ export const decoStore = createStore<DecoStore>((set) => ({
       xLength = 1,
       yLength = 1,
       footprintCellIds,
+      offsetX = 0,
+      offsetY = 0,
     } = options;
     return {
       dragSession: createDragSession(itemId, {
@@ -59,6 +65,8 @@ export const decoStore = createStore<DecoStore>((set) => ({
         xLength,
         yLength,
         footprintCellIds,
+        offsetX,
+        offsetY,
       }),
     };
   }),
@@ -87,6 +95,8 @@ export const decoStore = createStore<DecoStore>((set) => ({
         xLength: found.xLength ?? 1,
         yLength: found.yLength ?? 1,
         footprintCellIds: resolvedFootprint,
+        offsetX: found.offsetX ?? 0,
+        offsetY: found.offsetY ?? 0,
       }),
     };
   }),
@@ -129,6 +139,8 @@ export const decoStore = createStore<DecoStore>((set) => ({
       xLength: session.xLength ?? 1,
       yLength: session.yLength ?? 1,
       footprintCellIds: resolvedFootprint,
+      offsetX: session.offsetX ?? 0,
+      offsetY: session.offsetY ?? 0,
     };
 
     return {

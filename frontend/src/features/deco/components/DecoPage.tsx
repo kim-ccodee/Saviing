@@ -57,6 +57,8 @@ const DecoPage = () => {
       allowedGridType: targetGrid,
       xLength: item.xLength,
       yLength: item.yLength,
+      offsetX: item.offsetX,
+      offsetY: item.offsetY,
     });
   };
 

@@ -8,6 +8,7 @@ import { useGrid } from '@/features/game/room/hooks/useGrid';
 import { usePlacementController } from '@/features/deco/hooks/usePlacementController';
 import { useDecoStore } from '@/features/deco/state/deco.store';
 import { mockInventoryItems } from '@/features/game/shop/mocks/inventoryMockData';
+import type { Item } from '@/features/game/shop/types/item';
 import { buildFootprint } from '@/features/deco/utils/grid';
 
 interface RoomCanvasProps {
@@ -159,8 +160,23 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
   };
 
   // Map itemId -> image for ghost and placed items (MVP: use mock data)
-  const itemImageById = new Map<string, string>(
-    mockInventoryItems.map((it) => [String(it.id), it.image])
+  const itemMetaById = useMemo(
+    () => new Map<string, Item>(mockInventoryItems.map((it) => [String(it.id), it])),
+    [],
+  );
+  const itemImageById = useMemo(
+    () => new Map<string, string>(mockInventoryItems.map((it) => [String(it.id), it.image])),
+    [],
+  );
+
+  const resolveOffsets = useCallback(
+    (itemId: string, fallback?: { offsetX?: number; offsetY?: number }) => {
+      const meta = itemMetaById.get(itemId);
+      const offsetX = fallback?.offsetX ?? meta?.offsetX ?? 0;
+      const offsetY = fallback?.offsetY ?? meta?.offsetY ?? 0;
+      return { offsetX, offsetY };
+    },
+    [itemMetaById],
   );
 
   // no-op: previously used helper for cell-centered rendering (kept for reference)
@@ -198,6 +214,10 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
             original.footprintCellIds,
           );
           if (!center || !src) return null;
+          const { offsetX, offsetY } = resolveOffsets(original.itemId, {
+            offsetX: original.offsetX,
+            offsetY: original.offsetY,
+          });
           return (
             <img
               key={`placeholder-${original.id}`}
@@ -205,8 +225,8 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
               alt={`${original.itemId}-placeholder`}
               className="absolute z-10 select-none pointer-events-none"
               style={{
-                left: center.x,
-                top: center.y,
+                left: center.x + offsetX * storeScale,
+                top: center.y + offsetY * storeScale,
                 transform: `translate(-50%, -50%) scale(${storeScale})`,
                 opacity: 0.25,
               }}
@@ -225,6 +245,10 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
             pi.footprintCellIds,
           );
           if (!center || !src) return null;
+          const { offsetX, offsetY } = resolveOffsets(pi.itemId, {
+            offsetX: pi.offsetX,
+            offsetY: pi.offsetY,
+          });
           return (
             <img
               key={`placed-${pi.id}`}
@@ -232,8 +256,8 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
               alt={pi.itemId}
               className="absolute z-20 select-none cursor-pointer"
               style={{
-                left: center.x,
-                top: center.y,
+                left: center.x + offsetX * storeScale,
+                top: center.y + offsetY * storeScale,
                 transform: `translate(-50%, -50%) scale(${storeScale})`,
               }}
               draggable={false}
@@ -270,6 +294,7 @@ const RoomCanvas = ({ containerRef, imageRef, scale, position, gridType, onGridT
           cellLookup={allCellsMap as Map<string, { center: { x: number; y: number } }>}
           itemImageById={itemImageById}
           scale={storeScale}
+          resolveOffsets={resolveOffsets}
           onCommit={commitPlacement}
           onCancel={cancelDrag}
           onDelete={deleteDraggedItem}

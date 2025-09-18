@@ -27,6 +27,8 @@ export const mockInventoryItems: Item[] = [
     category: '냥이',
     xLength: 1,
     yLength: 1,
+    offsetX: 0,
+    offsetY: 0,
     description:
       '냥이가 가장 좋아하는 높은 곳이다옹!\n물건을 두기에도 완벽하고,\n뭔가 안정감이 있어서 든든하고 좋다냥!',
   },
@@ -36,8 +38,10 @@ export const mockInventoryItems: Item[] = [
     name: '벽걸이 창문',
     image: left_asset048,
     category: '왼쪽벽',
-    xLength: 3,
+    xLength: 2,
     yLength: 3,
+    offsetX: 0,
+    offsetY: 5,
     description: '왼쪽 벽에 위치하는 커튼 친 창문입니다.',
   },
   {
@@ -45,8 +49,10 @@ export const mockInventoryItems: Item[] = [
     name: '벽걸이 액자',
     image: left_asset049,
     category: '왼쪽벽',
-    xLength: 1,
-    yLength: 1,
+    xLength: 2,
+    yLength: 3,
+    offsetX: 0,
+    offsetY: 5,
     description: '왼쪽 벽에 거는 액자입니다.',
   },
   {
@@ -54,8 +60,10 @@ export const mockInventoryItems: Item[] = [
     name: '파란틀 창문',
     image: left_asset061,
     category: '왼쪽벽',
-    xLength: 1,
-    yLength: 1,
+    xLength: 5,
+    yLength: 6,
+    offsetX: 0,
+    offsetY: 8,
     description: '왼쪽 벽에 위치하는 파란틀 창문입니다.',
   },
   {
@@ -65,6 +73,8 @@ export const mockInventoryItems: Item[] = [
     category: '왼쪽벽',
     xLength: 1,
     yLength: 1,
+    offsetX: 0,
+    offsetY: -64.427,
     description: '왼쪽 벽에 위치하는 붉은틀 창문입니다.',
   },
   {
@@ -74,6 +84,8 @@ export const mockInventoryItems: Item[] = [
     category: '왼쪽벽',
     xLength: 1,
     yLength: 1,
+    offsetX: 0,
+    offsetY: -64.427,
     description: '왼쪽 벽에 위치하는 노란틀 창문입니다.',
   },
   // 오른쪽벽
@@ -84,6 +96,8 @@ export const mockInventoryItems: Item[] = [
     category: '오른쪽벽',
     xLength: 1,
     yLength: 1,
+    offsetX: 0,
+    offsetY: -41.829,
     description: '오른쪽 벽에 위치하는 흰틀 창문입니다.',
   },
   {
@@ -93,6 +107,8 @@ export const mockInventoryItems: Item[] = [
     category: '오른쪽벽',
     xLength: 1,
     yLength: 1,
+    offsetX: 0,
+    offsetY: -41.829,
     description: '오른쪽 벽에 위치하는 갈색틀 창문입니다.',
   },
   {
@@ -102,6 +118,8 @@ export const mockInventoryItems: Item[] = [
     category: '오른쪽벽',
     xLength: 1,
     yLength: 1,
+    offsetX: 0,
+    offsetY: -56.329,
     description: '오른쪽 벽에 위치하는 보라틀 창문입니다.',
   },
   {
@@ -111,6 +129,8 @@ export const mockInventoryItems: Item[] = [
     category: '오른쪽벽',
     xLength: 1,
     yLength: 1,
+    offsetX: 0,
+    offsetY: -56.329,
     description: '오른쪽 벽에 위치하는 초록틀 창문입니다.',
   },
   {
@@ -120,6 +140,8 @@ export const mockInventoryItems: Item[] = [
     category: '오른쪽벽',
     xLength: 1,
     yLength: 1,
+    offsetX: 0,
+    offsetY: -39.329,
     description: '오른쪽 벽에 위치하는 화분 그림 액자입니다.',
   },
   // 바닥
@@ -130,6 +152,8 @@ export const mockInventoryItems: Item[] = [
     category: '바닥',
     xLength: 1,
     yLength: 1,
+    offsetX: 10.114,
+    offsetY: -37.233,
     description: '바닥에 위치하는 파란 방석입니다.',
   },
   {
@@ -139,6 +163,8 @@ export const mockInventoryItems: Item[] = [
     category: '바닥',
     xLength: 1,
     yLength: 1,
+    offsetX: 10.114,
+    offsetY: -14.733,
     description: '바닥에 위치하는 파란그릇에 담긴 사료입니다.',
   },
   
