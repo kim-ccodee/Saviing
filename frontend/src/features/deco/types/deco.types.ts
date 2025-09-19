@@ -2,6 +2,8 @@
  * Deco feature shared types (MVP)
  */
 
+import type { TabId } from '@/features/game/shop/types/item';
+
 export interface RoomMeta {
   /** Optional cell size hint if using logical grid coordinates */
   cellSize?: number;
