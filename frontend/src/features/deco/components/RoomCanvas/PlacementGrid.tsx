@@ -1,4 +1,7 @@
-type Point = { x: number; y: number };
+interface Point {
+  x: number;
+  y: number;
+}
 
 interface HighlightCell {
   polygon: Point[];

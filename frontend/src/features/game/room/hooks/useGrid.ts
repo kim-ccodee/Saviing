@@ -93,7 +93,7 @@ export const useGrid = ({
     }
 
     const computeGrid = () => {
-      if (!roomImageRef.current || !containerRef.current) return;
+      if (!roomImageRef.current || !containerRef.current) {return;}
 
       const imgWidth = roomImageRef.current.offsetWidth;
       const imgHeight = roomImageRef.current.offsetHeight;

@@ -6,19 +6,25 @@ interface ParsedCellId {
   row: number;
 }
 
-export function parseCellId(cellId: string): ParsedCellId | null {
+export const parseCellId = (cellId: string): ParsedCellId | null => {
   const parts = cellId.split('-');
-  if (parts.length !== 3) return null;
+  if (parts.length !== 3) {
+    return null;
+  }
   const [gridType, colRaw, rowRaw] = parts;
   const col = Number.parseInt(colRaw, 10);
   const row = Number.parseInt(rowRaw, 10);
-  if (!Number.isFinite(col) || !Number.isFinite(row)) return null;
+  if (!Number.isFinite(col) || !Number.isFinite(row)) {
+    return null;
+  }
   return { gridType: gridType as GridType, col, row };
-}
+};
 
-export function buildFootprint(cellId: string, xLength: number, yLength: number): string[] {
+export const buildFootprint = (cellId: string, xLength: number, yLength: number): string[] => {
   const parsed = parseCellId(cellId);
-  if (!parsed) return [];
+  if (!parsed) {
+    return [];
+  }
   const { gridType, col, row } = parsed;
   const footprint: string[] = [];
   const safeX = Math.max(1, Math.floor(xLength) || 1);
@@ -29,13 +35,15 @@ export function buildFootprint(cellId: string, xLength: number, yLength: number)
     }
   }
   return footprint;
-}
+};
 
 /**
  * Find the nearest GridCell by Euclidean distance to a pixel point.
  */
-export function findNearestCell(cells: GridCell[], px: number, py: number): GridCell | null {
-  if (!cells.length) return null;
+export const findNearestCell = (cells: GridCell[], px: number, py: number): GridCell | null => {
+  if (!cells.length) {
+    return null;
+  }
   let nearest: GridCell | null = null;
   let minD = Number.POSITIVE_INFINITY;
   for (const c of cells) {
@@ -48,11 +56,11 @@ export function findNearestCell(cells: GridCell[], px: number, py: number): Grid
     }
   }
   return nearest;
-}
+};
 
 /**
  * Simple occupancy check using GridCell.id set.
  */
-export function isCellFree(occupied: Set<string>, cellId: string): boolean {
+export const isCellFree = (occupied: Set<string>, cellId: string): boolean => {
   return !occupied.has(cellId);
-}
+};

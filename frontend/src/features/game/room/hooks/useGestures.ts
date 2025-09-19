@@ -38,7 +38,7 @@ export const useGestures = ({
     pos: { x: number; y: number },
     currentScale: number,
   ) => {
-    if (!containerRef.current || !targetRef.current) return pos;
+    if (!containerRef.current || !targetRef.current) {return pos;}
 
     const maxPanX = Math.max(
       0,
@@ -56,11 +56,11 @@ export const useGestures = ({
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLElement>) => {
-    if (!zoomEnabled || isDragging) return;
+    if (!zoomEnabled || isDragging) {return;}
     e.preventDefault();
     const newScale = scale - e.deltaY * 0.001;
     const clampedScale = Math.min(Math.max(minScale, newScale), maxScale);
-    if (clampedScale === scale) return;
+    if (clampedScale === scale) {return;}
     const newPosition = getBoundedPosition(position, clampedScale);
     setScale(clampedScale);
     setPosition(newPosition);
@@ -68,15 +68,15 @@ export const useGestures = ({
 
   const handleMouseDown = (e: React.MouseEvent<HTMLElement>) => {
     const target = e.target as HTMLElement | null;
-    if (isDragging) return;
-    if (target && target.closest('[data-deco-interactive="true"]')) return;
+    if (isDragging) {return;}
+    if (target && target.closest('[data-deco-interactive="true"]')) {return;}
     if (panEnabled && scale > minScale) {
       isPanningRef.current = true;
       panStartRef.current = {
         x: e.clientX - position.x,
         y: e.clientY - position.y,
       };
-      if (containerRef.current) containerRef.current.style.cursor = 'grabbing';
+      if (containerRef.current) {containerRef.current.style.cursor = 'grabbing';}
     }
   };
 
@@ -92,13 +92,13 @@ export const useGestures = ({
 
   const handleMouseUpOrLeave = () => {
     isPanningRef.current = false;
-    if (containerRef.current) containerRef.current.style.cursor = 'grab';
+    if (containerRef.current) {containerRef.current.style.cursor = 'grab';}
   };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
-    if (isDragging) return;
+    if (isDragging) {return;}
     if (e.touches.length === 2) {
-      if (!zoomEnabled) return;
+      if (!zoomEnabled) {return;}
       e.preventDefault();
       isPanningRef.current = false;
       initialPinchDistanceRef.current = getDistance(e.touches);
@@ -107,7 +107,7 @@ export const useGestures = ({
       const interactiveTarget = (e.target as HTMLElement | null)?.closest(
         '[data-deco-interactive="true"]',
       );
-      if (interactiveTarget) return;
+      if (interactiveTarget) {return;}
       isPanningRef.current = true;
       const touch = e.touches[0];
       panStartRef.current = {
@@ -118,9 +118,9 @@ export const useGestures = ({
   };
 
   const handleTouchMove = (e: React.TouchEvent<HTMLElement>) => {
-    if (isDragging) return;
+    if (isDragging) {return;}
     if (e.touches.length === 2) {
-      if (!zoomEnabled) return;
+      if (!zoomEnabled) {return;}
       e.preventDefault();
       const newDistance = getDistance(e.touches);
       const newScale = initialScaleRef.current * (newDistance / initialPinchDistanceRef.current);
@@ -155,13 +155,13 @@ export const useGestures = ({
   useEffect(() => {
     if (isDragging) {
       isPanningRef.current = false;
-      if (containerRef.current) containerRef.current.style.cursor = 'default';
+      if (containerRef.current) {containerRef.current.style.cursor = 'default';}
     }
   }, [isDragging, containerRef]);
 
   useEffect(() => {
     const element = containerRef.current;
-    if (!element) return;
+    if (!element) {return;}
 
     const onWheel = (e: Event) => handleWheel(e as unknown as React.WheelEvent<HTMLElement>);
     const onMouseDown = (e: Event) => handleMouseDown(e as unknown as React.MouseEvent<HTMLElement>);

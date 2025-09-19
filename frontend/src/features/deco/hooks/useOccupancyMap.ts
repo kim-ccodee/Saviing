@@ -5,8 +5,8 @@ import { buildFootprint } from '@/features/deco/utils/grid';
 /**
  * Build a Set of occupied cell ids from placed items.
  */
-export function useOccupancyMap(items: PlacedItem[]) {
-  return useMemo(() => {
+export const useOccupancyMap = (items: PlacedItem[]) =>
+  useMemo(() => {
     const occupied = new Set<string>();
     items.forEach((item) => {
       const cells =
@@ -17,4 +17,3 @@ export function useOccupancyMap(items: PlacedItem[]) {
     });
     return occupied;
   }, [items]);
-}

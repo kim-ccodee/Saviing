@@ -18,10 +18,10 @@ interface PlacementState {
  * Minimal placement controller: 커서 아래의 유령 셀(임시 표시)를 추적 + 실제 배치 수행
  * MVP: 가까운 셀의 중심에만 위치가 맞춰지고, 셀 점유 여부를 하이라이트로 표시
  */
-export function usePlacementController({
+export const usePlacementController = ({
   gridCells,
   onAutoPlacementFail,
-}: UsePlacementControllerOptions) {
+}: UsePlacementControllerOptions) => {
   const dragSession = useDecoStore((s) => s.dragSession);
   const placedItems = useDecoStore((s) => s.placedItems); // 현재 방에 배치된 아이템 목록 (중복 셀 검사용)
   const commitPlacementToStore = useDecoStore((s) => s.commitPlacement);
@@ -58,9 +58,15 @@ export function usePlacementController({
   }, [placedItems]);
 
   useEffect(() => {
-    if (!dragSession) return;
-    if (dragSession.originPlacedId) return;
-    if (dragSession.hoverCellId) return;
+    if (!dragSession) {
+      return;
+    }
+    if (dragSession.originPlacedId) {
+      return;
+    }
+    if (dragSession.hoverCellId) {
+      return;
+    }
 
     const xLength = dragSession.xLength ?? 1;
     const yLength = dragSession.yLength ?? 1;
@@ -72,7 +78,9 @@ export function usePlacementController({
       const footprint = buildFootprint(cell.id, xLength, yLength);
       const footprintWithinGrid =
         footprint.length === xLength * yLength && footprint.every((id) => gridCellIdSet.has(id));
-      if (!footprintWithinGrid) return false;
+      if (!footprintWithinGrid) {
+        return false;
+      }
       const cellsAreFree = footprint.every((id) => !occupiedCellIds.has(id));
       return cellsAreFree;
     });
@@ -144,13 +152,21 @@ export function usePlacementController({
 
   // 2. 배치 확정 로직: 사용자가 놓기 액션을 실행했을 때, 실제로 저장소에 변경 요청
   const commitPlacement = useCallback(() => {
-    if (!dragSession || !ghost.ghostCellId) return false;
+    if (!dragSession || !ghost.ghostCellId) {
+      return false;
+    }
 
     const targetCell = gridCells.find((c) => c.id === ghost.ghostCellId);
-    if (!targetCell) return false;
-    if (dragSession.allowedGridType && dragSession.allowedGridType !== targetCell.gridType) return false;
+    if (!targetCell) {
+      return false;
+    }
+    if (dragSession.allowedGridType && dragSession.allowedGridType !== targetCell.gridType) {
+      return false;
+    }
 
-    if (!ghost.isValid) return false;
+    if (!ghost.isValid) {
+      return false;
+    }
 
     commitPlacementToStore(ghost.ghostCellId, ghost.footprintCellIds);
     setGhost({ ghostCellId: null, footprintCellIds: [], isValid: false });
@@ -158,4 +174,4 @@ export function usePlacementController({
   }, [dragSession, ghost, commitPlacementToStore, gridCells]);
 
   return { ghost, handlePointerMove, commitPlacement };
-}
+};

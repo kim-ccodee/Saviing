@@ -73,7 +73,9 @@ export const decoStore = createStore<DecoStore>((set) => ({
 
   startDragFromPlaced: (placedId) => set((state) => {
     const found = state.placedItems.find((p) => p.id === placedId);
-    if (!found) return state;
+    if (!found) {
+      return state;
+    }
 
     const inferredGridType = (found.layer ?? found.cellId.split('-')[0]) as TabId;
     const resolvedFootprint =
@@ -102,7 +104,9 @@ export const decoStore = createStore<DecoStore>((set) => ({
   }),
 
   updateHoverCell: (cellId) => set((state) => {
-    if (!state.dragSession) return state;
+    if (!state.dragSession) {
+      return state;
+    }
     return {
       dragSession: {
         ...state.dragSession,
@@ -112,7 +116,9 @@ export const decoStore = createStore<DecoStore>((set) => ({
   }),
 
   commitPlacement: (cellId, footprintCellIds) => set((state) => {
-    if (!state.dragSession) return state;
+    if (!state.dragSession) {
+      return state;
+    }
 
     const session = state.dragSession;
     const targetGridType = cellId.split('-')[0] as TabId;
@@ -150,7 +156,9 @@ export const decoStore = createStore<DecoStore>((set) => ({
   }),
 
   cancelDrag: () => set((state) => {
-    if (!state.dragSession) return state;
+    if (!state.dragSession) {
+      return state;
+    }
     const { originalItem } = state.dragSession;
 
     return {
@@ -160,7 +168,9 @@ export const decoStore = createStore<DecoStore>((set) => ({
   }),
 
   deleteDraggedItem: () => set((state) => {
-    if (!state.dragSession) return state;
+    if (!state.dragSession) {
+      return state;
+    }
     return {
       dragSession: null,
     };

@@ -31,7 +31,9 @@ const DragPreviewComponent = ({
   onDelete,
   isValidPlacement,
 }: DragPreviewProps) => {
-  if (!dragSession || !ghostCellId) return null;
+  if (!dragSession || !ghostCellId) {
+    return null;
+  }
 
   const footprintCenters = footprintCellIds
     .map((id) => cellLookup.get(id)?.center)
@@ -45,7 +47,9 @@ const DragPreviewComponent = ({
     : anchorCenter;
   const src = itemImageById.get(dragSession.itemId);
 
-  if (!targetCenter || !src) return null;
+  if (!targetCenter || !src) {
+    return null;
+  }
 
   const { offsetX, offsetY } = resolveOffsets(dragSession.itemId, {
     offsetX: dragSession.offsetX,
@@ -60,7 +64,9 @@ const DragPreviewComponent = ({
   const handleCommit = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     event.preventDefault();
-    if (!isValidPlacement) return;
+    if (!isValidPlacement) {
+      return;
+    }
     onCommit();
   };
 

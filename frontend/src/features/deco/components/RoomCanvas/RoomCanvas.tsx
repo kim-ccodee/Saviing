@@ -40,7 +40,7 @@ const RoomCanvas = ({
   onGridTypeChange,
   onAutoPlacementFail,
 }: RoomCanvasProps) => {
-  const { surfacePolygon, gridCells } = useGrid({
+  const { surfacePolygon: _surfacePolygon, gridCells } = useGrid({
     scale,
     position,
     roomImageRef: imageRef,
@@ -55,9 +55,15 @@ const RoomCanvas = ({
 
   const allCellsMap = useMemo(() => {
     const map = new Map<string, typeof leftAll.gridCells[number]>();
-    for (const c of leftAll.gridCells) map.set(c.id, c);
-    for (const c of rightAll.gridCells) map.set(c.id, c);
-    for (const c of floorAll.gridCells) map.set(c.id, c);
+    for (const c of leftAll.gridCells) {
+      map.set(c.id, c);
+    }
+    for (const c of rightAll.gridCells) {
+      map.set(c.id, c);
+    }
+    for (const c of floorAll.gridCells) {
+      map.set(c.id, c);
+    }
     return map;
   }, [leftAll.gridCells, rightAll.gridCells, floorAll.gridCells]);
 
@@ -153,16 +159,22 @@ const RoomCanvas = ({
   };
 
   const onMouseDown = (e: React.MouseEvent) => {
-    if (!dragSession) return;
+    if (!dragSession) {
+      return;
+    }
     const target = e.target as HTMLElement | null;
-    if (target?.closest('[data-deco-control="true"]')) return;
+    if (target?.closest('[data-deco-control="true"]')) {
+      return;
+    }
     e.preventDefault();
     isPointerActiveRef.current = true;
     projectToOverlay(e.clientX, e.clientY);
   };
 
   const onMouseMove = (e: React.MouseEvent) => {
-    if (!dragSession || !isPointerActiveRef.current) return;
+    if (!dragSession || !isPointerActiveRef.current) {
+      return;
+    }
     projectToOverlay(e.clientX, e.clientY);
   };
 
@@ -171,7 +183,9 @@ const RoomCanvas = ({
   };
 
   const onMouseUp = () => {
-    if (!dragSession) return;
+    if (!dragSession) {
+      return;
+    }
     releasePointer();
   };
 
@@ -182,10 +196,16 @@ const RoomCanvas = ({
   const activeTouchIdRef = useRef<number | null>(null);
 
   const onTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
-    if (!dragSession) return;
-    if (e.touches.length !== 1) return;
+    if (!dragSession) {
+      return;
+    }
+    if (e.touches.length !== 1) {
+      return;
+    }
     const target = e.target as HTMLElement | null;
-    if (target?.closest('[data-deco-control="true"]')) return;
+    if (target?.closest('[data-deco-control="true"]')) {
+      return;
+    }
     const touch = e.touches[0];
     activeTouchIdRef.current = touch.identifier;
     isPointerActiveRef.current = true;
@@ -193,14 +213,20 @@ const RoomCanvas = ({
   };
 
   const onTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
-    if (!dragSession || activeTouchIdRef.current === null) return;
+    if (!dragSession || activeTouchIdRef.current === null) {
+      return;
+    }
     const touch = Array.from(e.touches).find((t) => t.identifier === activeTouchIdRef.current);
-    if (!touch) return;
+    if (!touch) {
+      return;
+    }
     projectToOverlay(touch.clientX, touch.clientY);
   };
 
   const onTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
-    if (activeTouchIdRef.current === null) return;
+    if (activeTouchIdRef.current === null) {
+      return;
+    }
     const stillActive = Array.from(e.touches).some((t) => t.identifier === activeTouchIdRef.current);
     if (!stillActive) {
       activeTouchIdRef.current = null;
@@ -262,7 +288,9 @@ const RoomCanvas = ({
             original.yLength ?? 1,
             original.footprintCellIds,
           );
-          if (!center || !src) return null;
+          if (!center || !src) {
+            return null;
+          }
           const { offsetX, offsetY } = resolveOffsets(original.itemId, {
             offsetX: original.offsetX,
             offsetY: original.offsetY,
@@ -293,7 +321,9 @@ const RoomCanvas = ({
             pi.yLength ?? 1,
             pi.footprintCellIds,
           );
-          if (!center || !src) return null;
+          if (!center || !src) {
+            return null;
+          }
           const { offsetX, offsetY } = resolveOffsets(pi.itemId, {
             offsetX: pi.offsetX,
             offsetY: pi.offsetY,
@@ -313,7 +343,9 @@ const RoomCanvas = ({
               data-deco-interactive="true"
               onMouseDown={(e) => {
                 e.stopPropagation();
-                if (dragSession) return;
+                if (dragSession) {
+                  return;
+                }
                 const inferredGridType = pi.cellId.split('-')[0] as TabId;
                 onGridTypeChange?.(inferredGridType);
                 startDragFromPlaced(pi.id);
@@ -322,8 +354,12 @@ const RoomCanvas = ({
               }}
               onTouchStart={(e) => {
                 e.stopPropagation();
-                if (dragSession) return;
-                if (e.touches.length !== 1) return;
+                if (dragSession) {
+                  return;
+                }
+                if (e.touches.length !== 1) {
+      return;
+    }
                 const inferredGridType = pi.cellId.split('-')[0] as TabId;
                 onGridTypeChange?.(inferredGridType);
                 startDragFromPlaced(pi.id);
