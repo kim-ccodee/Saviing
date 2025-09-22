@@ -13,7 +13,8 @@ import saviing.common.exception.ErrorCode;
 public enum PetErrorCode implements ErrorCode {
 
     // 펫 조회 관련
-    PET_NOT_FOUND(HttpStatus.NOT_FOUND, "펫 정보를 찾을 수 없습니다"),
+    PET_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 펫입니다"),
+    PET_FORBIDDEN(HttpStatus.FORBIDDEN, "해당 펫에 접근할 수 없습니다"),
 
     // 펫 상태 관련
     PET_INSUFFICIENT_ENERGY(HttpStatus.BAD_REQUEST, "펫의 포만감이 부족합니다"),

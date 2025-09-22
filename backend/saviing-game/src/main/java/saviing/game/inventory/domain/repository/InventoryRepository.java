@@ -90,6 +90,16 @@ public interface InventoryRepository {
      */
     List<PetInventory> findUsedPetsByCharacterId(CharacterId characterId);
 
+    /**
+     * 인벤토리 아이템 ID와 캐릭터 ID로 펫 인벤토리를 조회합니다.
+     * 소유권 확인에 사용됩니다.
+     *
+     * @param inventoryItemId 인벤토리 아이템 ID
+     * @param characterId 캐릭터 ID
+     * @return 펫 인벤토리 (Optional)
+     */
+    Optional<PetInventory> findPetByInventoryItemIdAndCharacterId(InventoryItemId inventoryItemId, CharacterId characterId);
+
     // === 액세서리 특화 메서드 ===
 
     /**

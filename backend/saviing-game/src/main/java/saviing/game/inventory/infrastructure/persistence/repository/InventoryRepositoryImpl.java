@@ -103,6 +103,12 @@ public class InventoryRepositoryImpl implements InventoryRepository {
             .collect(Collectors.toList());
     }
 
+    @Override
+    public Optional<PetInventory> findPetByInventoryItemIdAndCharacterId(InventoryItemId inventoryItemId, CharacterId characterId) {
+        return petInventoryJpaRepository.findByInventoryItemIdAndCharacterId(inventoryItemId.value(), characterId.value())
+            .map(entity -> (PetInventory) inventoryEntityMapper.toDomain(entity));
+    }
+
     // === 액세서리 특화 메서드 ===
 
     @Override

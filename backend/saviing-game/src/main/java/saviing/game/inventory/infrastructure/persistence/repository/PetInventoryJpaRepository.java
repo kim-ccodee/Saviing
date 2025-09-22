@@ -3,6 +3,7 @@ package saviing.game.inventory.infrastructure.persistence.repository;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 
 import saviing.game.inventory.infrastructure.persistence.entity.PetInventoryEntity;
 
@@ -44,4 +45,14 @@ public interface PetInventoryJpaRepository extends JpaRepository<PetInventoryEnt
      * @return 펫 인벤토리 목록
      */
     List<PetInventoryEntity> findByCharacterIdAndRoomId(Long characterId, Long roomId);
+
+    /**
+     * 인벤토리 아이템 ID와 캐릭터 ID로 펫 인벤토리를 조회합니다.
+     * 소유권 확인에 사용됩니다.
+     *
+     * @param inventoryItemId 인벤토리 아이템 ID
+     * @param characterId 캐릭터 ID
+     * @return 펫 인벤토리 (Optional)
+     */
+    Optional<PetInventoryEntity> findByInventoryItemIdAndCharacterId(Long inventoryItemId, Long characterId);
 }
