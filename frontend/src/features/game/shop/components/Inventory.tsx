@@ -6,7 +6,31 @@ import { useItemModal } from '@/features/game/shop/hooks/useItemModal';
 import { getItemImage } from '@/features/game/shop/utils/getItemImage';
 import { useDecoStore } from '@/features/game/deco/store/useDecoStore';
 import inventory_square from '@/assets/inventory_square.png';
+import { Badge } from '@/shared/components/ui/badge';
+import { ScrollArea } from '@/shared/components/ui/scroll-area';
 import ItemDetailModal from './ItemDetailModal';
+
+const RARITY_KEYS = ['LEGENDARY', 'EPIC', 'RARE', 'COMMON'] as const;
+type RarityKey = (typeof RARITY_KEYS)[number];
+
+const RARITY_LABELS: Record<RarityKey, string> = {
+  LEGENDARY: 'LEGENDARY',
+  EPIC: 'EPIC',
+  RARE: 'RARE',
+  COMMON: 'COMMON',
+};
+
+const RARITY_BADGE_CLASSES: Record<RarityKey, string> = {
+  LEGENDARY: 'bg-yellow-300 text-gray-900 shadow-sm',
+  EPIC: 'bg-purple-500 text-white shadow-sm',
+  RARE: 'bg-blue-500 text-white shadow-sm',
+  COMMON: 'bg-slate-500 text-white/90 shadow-sm',
+};
+
+const normalizeRarity = (rarity?: string): RarityKey => {
+  const upper = rarity?.toUpperCase() as RarityKey | undefined;
+  return upper && RARITY_KEYS.includes(upper) ? upper : 'COMMON';
+};
 
 /** 상점/데코 인벤토리 영역을 구성하기 위한 속성. */
 interface InventoryProps {

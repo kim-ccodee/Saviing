@@ -2,11 +2,32 @@ import { Check } from 'lucide-react';
 import { Button } from '@/shared/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import { PAGE_PATH } from '@/shared/constants/path';
+import { useQueryClient } from '@tanstack/react-query';
+import { savingsKeys } from '@/features/savings/query/savingsKeys';
+import { useCustomerStore } from '@/features/auth/store/useCustomerStore';
 
 const CompleteStep = () => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const customerId = useCustomerStore(state => state.customerId);
 
   const handleGoHome = () => {
+    if (customerId != null) {
+      queryClient.invalidateQueries({
+        queryKey: savingsKeys.accountsList(customerId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['existingAccounts', customerId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['allAccounts', customerId],
+      });
+    } else {
+      queryClient.invalidateQueries({
+        queryKey: savingsKeys.accountsList(undefined),
+      });
+    }
+
     navigate(PAGE_PATH.HOME);
   };
 
@@ -21,7 +42,7 @@ const CompleteStep = () => {
 
         {/* 메시지 */}
         <p className="mb-1 text-lg font-semibold text-gray-900">
-          적금 계좌가 개설되었습니다
+          계좌가 개설되었습니다
         </p>
         <p className="text-sm text-gray-500">
           통장은 앱에서 언제든 확인할 수 있어요

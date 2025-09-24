@@ -10,6 +10,7 @@ import {
   getAllAccounts,
   getSavingsAccountDetail,
   updateSavingsAutoTransfer,
+  terminateSavingsAccount,
 } from '@/features/savings/api/savingsApi';
 import { savingsKeys } from '@/features/savings/query/savingsKeys';
 import type {
@@ -18,6 +19,7 @@ import type {
   UpdateAutoTransferRequest,
 } from '@/features/savings/types/savingsTypes';
 import { useMemo } from 'react';
+import { useCustomerStore } from '@/features/auth/store/useCustomerStore';
 
 /**
  * 고객의 모든 계좌 목록을 조회하는 React Query 훅
@@ -25,11 +27,17 @@ import { useMemo } from 'react';
  * @returns 계좌 목록 쿼리 결과
  */
 export const useAccountsList = () => {
+  const customerId = useCustomerStore(state => state.customerId);
+
   return useQuery({
-    queryKey: savingsKeys.accountsList(),
+    queryKey: savingsKeys.accountsList(customerId ?? undefined),
     queryFn: () => {
-      return getAllAccounts();
+      if (customerId == null) {
+        throw new Error('로그인 정보가 없습니다.');
+      }
+      return getAllAccounts(customerId);
     },
+    enabled: customerId != null,
   });
 };
 
@@ -166,7 +174,7 @@ export const useSavingsTransactionsDisplay = (accountId: string) => {
         amount: transaction.amount,
         postedAt: transaction.postedAt,
         description: transaction.description,
-        balance: transaction.balance || 0,
+        balanceAfter: transaction.balanceAfter ?? 0,
       }),
     );
   }, [query.data]);
@@ -225,6 +233,51 @@ export const useUpdateSavingsAutoTransfer = () => {
     },
     onError: () => {
       // 에러 처리
+    },
+  });
+};
+
+/**
+ * 적금 계좌를 해지하는 React Query 훅
+ *
+ * 적금 계좌의 상태를 변경하여 해지 처리를 수행하고
+ * 성공 시 관련 쿼리 캐시를 무효화하여 최신 데이터를 반영합니다.
+ *
+ * @returns 적금 계좌 해지 mutation 객체
+ */
+export const useTerminateSavingsAccount = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (accountId: string) => {
+      return terminateSavingsAccount(accountId);
+    },
+    onSuccess: (data, accountId) => {
+      // 즉시 새 데이터로 업데이트
+      queryClient.setQueryData(
+        savingsKeys.savingsAccountDetail(accountId),
+        data,
+      );
+
+      // 적금 해지 성공 시 모든 관련 캐시 무효화
+      queryClient.invalidateQueries({
+        queryKey: savingsKeys.accountsList(),
+      });
+
+      queryClient.invalidateQueries({
+        queryKey: savingsKeys.accounts(),
+      });
+
+      queryClient.invalidateQueries({
+        queryKey: ['savings'],
+      });
+
+      queryClient.invalidateQueries({
+        queryKey: savingsKeys.detail(accountId),
+      });
+    },
+    onError: error => {
+      console.error('적금 계좌 해지 실패:', error);
     },
   });
 };
