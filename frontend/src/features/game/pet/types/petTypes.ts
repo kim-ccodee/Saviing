@@ -74,6 +74,18 @@ export interface PetSpriteProps {
   targetWidth?: number;
   /** 애니메이션 완료 시 호출되는 콜백 함수 */
   onAnimationComplete?: (animation: PetAnimationState) => void;
+  /** 외부 상태로 애니메이션 재생을 제어 */
+  isPlaying?: boolean;
+  /** 프레임을 외부 상태로 고정 (null이면 내부 타이머 사용) */
+  frameIndexOverride?: number | null;
+  /** 애니메이션 속도 배율 */
+  playbackRate?: number;
+  /** 동일한 애니메이션을 다시 실행하고 싶을 때 사용하는 키 */
+  animationKey?: string | number;
+  /** 프레임 변경 콜백 (외부 상태 동기화용) */
+  onFrameChange?: (frame: number) => void;
+  /** 애니메이션 시작 시 사용할 초기 프레임 */
+  startFrame?: number;
 }
 
 /**
@@ -84,6 +96,18 @@ export interface PetSpriteProps {
 export interface PetBehaviorState {
   /** 현재 재생 중인 애니메이션 */
   currentAnimation: PetAnimationState;
+  /** 애니메이션 재생 여부 */
+  isPlaying: boolean;
+  /** 동일 애니메이션을 다시 시작하기 위한 식별자 */
+  animationKey: number;
+  /** 특정 프레임을 고정 렌더링 (null이면 내부 타이머 사용) */
+  frameIndexOverride: number | null;
+  /** 애니메이션 재생 속도 배율 */
+  playbackRate: number;
+  /** 애니메이션 시작 프레임 (옵셔널) */
+  startFrame?: number;
+  /** 현재 애니메이션을 제어하는 주체 */
+  controller: 'auto' | 'manual';
 }
 
 /**

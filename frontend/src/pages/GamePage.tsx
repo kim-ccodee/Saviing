@@ -14,12 +14,106 @@ import { cn } from '@/lib/utils';
 import { useGameEntryQuery } from '@/features/game/entry/query/useGameEntryQuery';
 import { useRoomSnapshotQuery } from '@/features/game/room/query/useRoomSnapshotQuery';
 import { ROOM_INITIAL_SCALE } from '@/features/game/room/constants';
+import type { PetAnimationState } from '@/features/game/pet/types/petTypes';
+
+interface AutoAnimationOption {
+  animation: PetAnimationState;
+  weight: number;
+  minDuration: number;
+  maxDuration: number;
+  idleCooldown: [number, number];
+  playbackRate?: number;
+}
+
+const AUTO_ANIMATION_POOL: AutoAnimationOption[] = [
+  {
+    animation: 'idle',
+    weight: 2,
+    minDuration: 1800,
+    maxDuration: 3200,
+    idleCooldown: [2400, 4600],
+  },
+  {
+    animation: 'idle2',
+    weight: 4,
+    minDuration: 2200,
+    maxDuration: 4200,
+    idleCooldown: [2600, 5200],
+  },
+  {
+    animation: 'sitting',
+    weight: 1.8,
+    minDuration: 1600,
+    maxDuration: 2400,
+    idleCooldown: [2800, 5200],
+  },
+  {
+    animation: 'run',
+    weight: 1.5,
+    minDuration: 1700,
+    maxDuration: 2400,
+    idleCooldown: [3000, 5600],
+    playbackRate: 1.1,
+  },
+  {
+    animation: 'sleep',
+    weight: 1,
+    minDuration: 6000,
+    maxDuration: 9000,
+    idleCooldown: [4500, 7200],
+  },
+];
+
+const getRandomInRange = (min: number, max: number) =>
+  Math.round(Math.random() * (max - min) + min);
+
+const pickWeightedAutoAnimation = (
+  lastAnimation: PetAnimationState | null,
+): AutoAnimationOption => {
+  if (!AUTO_ANIMATION_POOL.length) {
+    return {
+      animation: 'idle',
+      weight: 1,
+      minDuration: 2000,
+      maxDuration: 2000,
+      idleCooldown: [2000, 2000],
+    };
+  }
+
+  const totalWeight = AUTO_ANIMATION_POOL.reduce(
+    (sum, option) => sum + option.weight,
+    0,
+  );
+
+  const pick = () => {
+    let cursor = Math.random() * totalWeight;
+    for (const option of AUTO_ANIMATION_POOL) {
+      cursor -= option.weight;
+      if (cursor <= 0) {
+        return option;
+      }
+    }
+    return AUTO_ANIMATION_POOL[AUTO_ANIMATION_POOL.length - 1];
+  };
+
+  let result = pick();
+  if (
+    lastAnimation &&
+    result.animation === lastAnimation &&
+    AUTO_ANIMATION_POOL.length > 1
+  ) {
+    result = pick();
+  }
+
+  return result;
+};
 
 const GamePage = () => {
   // 룸에서 선택된 펫 ID (상태 패널에 표시할 대상)
   const [currentPetId, setCurrentPetId] = useState<number | null>(null);
   const behavior = usePetStore(state => state.behavior);
   const setBehavior = usePetStore(state => state.setBehavior);
+  const resetBehavior = usePetStore(state => state.resetBehavior);
   const isTransitioningToGame = useEnterTransitionStore(
     state => state.isTransitioningToGame,
   );
@@ -32,6 +126,139 @@ const GamePage = () => {
   const roomContext = useDecoStore(state => state.roomContext);
   const loadRoomSnapshot = useDecoStore(state => state.loadRoomSnapshot);
   const setHydrationError = useDecoStore(state => state.setHydrationError);
+
+  const behaviorRef = useRef(behavior);
+  const nextAutoTimerRef = useRef<number | null>(null);
+  const revertTimerRef = useRef<number | null>(null);
+  const triggerAutoAnimationRef = useRef<() => void>(() => {});
+  const lastAutoAnimationRef = useRef<PetAnimationState>('idle');
+
+  useEffect(() => {
+    behaviorRef.current = behavior;
+  }, [behavior]);
+
+  const clearNextAutoTimer = useCallback(() => {
+    if (nextAutoTimerRef.current !== null) {
+      window.clearTimeout(nextAutoTimerRef.current);
+      nextAutoTimerRef.current = null;
+    }
+  }, []);
+
+  const clearRevertTimer = useCallback(() => {
+    if (revertTimerRef.current !== null) {
+      window.clearTimeout(revertTimerRef.current);
+      revertTimerRef.current = null;
+    }
+  }, []);
+
+  const clearAutoTimers = useCallback(() => {
+    clearNextAutoTimer();
+    clearRevertTimer();
+  }, [clearNextAutoTimer, clearRevertTimer]);
+
+  const scheduleAutoAnimation = useCallback(
+    (delay: number) => {
+      const safeDelay = delay > 0 ? delay : 16;
+      if (behaviorRef.current.controller === 'manual') {
+        return;
+      }
+      clearNextAutoTimer();
+      nextAutoTimerRef.current = window.setTimeout(() => {
+        triggerAutoAnimationRef.current();
+      }, safeDelay);
+    },
+    [clearNextAutoTimer],
+  );
+
+  const triggerAutoAnimation = useCallback(() => {
+    const latestBehavior = behaviorRef.current;
+    if (latestBehavior.controller === 'manual') {
+      return;
+    }
+
+    const option = pickWeightedAutoAnimation(lastAutoAnimationRef.current);
+    lastAutoAnimationRef.current = option.animation;
+
+    setBehavior({
+      currentAnimation: option.animation,
+      controller: 'auto',
+      animationKey: performance.now(),
+      isPlaying: true,
+      frameIndexOverride: null,
+      playbackRate: option.playbackRate ?? 1,
+      startFrame: undefined,
+    });
+
+    clearRevertTimer();
+    const holdDuration = Math.max(
+      getRandomInRange(option.minDuration, option.maxDuration),
+      16,
+    );
+    revertTimerRef.current = window.setTimeout(() => {
+      const current = behaviorRef.current;
+      if (current.controller !== 'manual') {
+        setBehavior({
+          currentAnimation: 'idle',
+          controller: 'auto',
+          animationKey: performance.now(),
+          isPlaying: true,
+          frameIndexOverride: null,
+          playbackRate: 1,
+          startFrame: undefined,
+        });
+      }
+      const cooldown = Math.max(
+        getRandomInRange(option.idleCooldown[0], option.idleCooldown[1]),
+        16,
+      );
+      scheduleAutoAnimation(cooldown);
+    }, holdDuration);
+  }, [clearRevertTimer, scheduleAutoAnimation, setBehavior]);
+
+  useEffect(() => {
+    triggerAutoAnimationRef.current = triggerAutoAnimation;
+  }, [triggerAutoAnimation]);
+
+  useEffect(() => {
+    resetBehavior();
+    lastAutoAnimationRef.current = 'idle';
+    clearAutoTimers();
+    if (isTransitioningToGame) {
+      finishTransitionToGame();
+    }
+  }, [
+    clearAutoTimers,
+    finishTransitionToGame,
+    isTransitioningToGame,
+    resetBehavior,
+  ]);
+
+  useEffect(() => {
+    if (
+      !isHydrated ||
+      behavior.controller !== 'auto' ||
+      currentPetId === null ||
+      isTransitioningToGame
+    ) {
+      clearAutoTimers();
+      return undefined;
+    }
+
+    clearAutoTimers();
+    const initialDelay = getRandomInRange(2600, 5200);
+    scheduleAutoAnimation(initialDelay);
+
+    return () => {
+      clearAutoTimers();
+    };
+  }, [
+    behavior.controller,
+    clearAutoTimers,
+    currentPetId,
+    isHydrated,
+    isTransitioningToGame,
+    scheduleAutoAnimation,
+  ]);
 
   const shouldHydrate = !isHydrated;
   const { data: gameEntry } = useGameEntryQuery({
@@ -119,13 +346,6 @@ const GamePage = () => {
 
     setCurrentPetId(availablePetIds[0] ?? null);
   }, [currentPetId, isHydrated, placedItems]);
-  useEffect(() => {
-    setBehavior({ currentAnimation: 'idle' });
-    if (isTransitioningToGame) {
-      finishTransitionToGame();
-    }
-  }, [finishTransitionToGame, isTransitioningToGame, setBehavior]);
-
   // Popover 상태 관리
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const roomContainerRef = useRef<HTMLDivElement | null>(null);
@@ -255,10 +475,17 @@ const GamePage = () => {
   }, [isPopoverOpen]);
 
   // 애니메이션 완료 시 idle로 복귀
-  const handleAnimationComplete = (animation: string) => {
+  const handleAnimationComplete = (animation: PetAnimationState) => {
     if (animation === 'sitting' || animation === 'jump') {
+      lastAutoAnimationRef.current = 'idle';
       setBehavior({
         currentAnimation: 'idle',
+        controller: 'auto',
+        animationKey: performance.now(),
+        isPlaying: true,
+        frameIndexOverride: null,
+        playbackRate: 1,
+        startFrame: undefined,
       });
     }
   };
@@ -336,7 +563,7 @@ const GamePage = () => {
                     showActions={false}
                     allowDelete={false}
                     onPlacedItemClick={handlePlacedItemClick}
-                    catAnimationState={behavior.currentAnimation}
+                    catAnimation={behavior}
                     onCatAnimationComplete={handleAnimationComplete}
                   />
                 )}

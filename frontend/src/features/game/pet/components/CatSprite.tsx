@@ -25,20 +25,37 @@ const CatSprite = ({
   className,
   targetWidth,
   onAnimationComplete,
+  isPlaying,
+  frameIndexOverride,
+  playbackRate,
+  animationKey,
+  onFrameChange,
+  startFrame,
 }: PetSpriteProps) => {
   const spritePath = CAT_SPRITE_PATHS[itemId as keyof typeof CAT_SPRITE_PATHS];
   const spriteFileName = getAnimationFileName(currentAnimation);
   const fullSpritePath = `${spritePath}/${spriteFileName}`;
 
-  const { currentFrame, frameWidth, frameHeight, frameCount, isLoaded } =
-    useSpriteAnimation({
-      spritePath: fullSpritePath,
-      currentAnimation,
-      onAnimationComplete,
-    });
+  const {
+    currentFrame,
+    frameWidth,
+    frameHeight,
+    frameCount,
+    isLoaded,
+    resolvedSpritePath,
+  } = useSpriteAnimation({
+    spritePath: fullSpritePath,
+    currentAnimation,
+    onAnimationComplete,
+    isPlaying,
+    frameIndexOverride,
+    playbackRate,
+    animationKey,
+    onFrameChange,
+    startFrame,
+  });
 
-  // 이미지가 로드되기 전까지는 투명 플레이스홀더 표시
-  if (!isLoaded || frameWidth === 0 || frameHeight === 0) {
+  if (!isLoaded || frameWidth <= 0 || frameHeight <= 0) {
     return (
       <div
         className={cn('bg-transparent', className)}
@@ -68,7 +85,7 @@ const CatSprite = ({
       style={{
         width: displayWidth,
         height: displayHeight,
-        backgroundImage: `url(${fullSpritePath})`,
+        backgroundImage: `url(${resolvedSpritePath})`,
         backgroundRepeat: 'no-repeat',
         backgroundSize: `${sheetWidth}px ${displayHeight}px`,
         backgroundPosition: `-${frameOffset}px 0px`,

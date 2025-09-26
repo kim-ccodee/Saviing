@@ -17,7 +17,10 @@ import GhostItem from './GhostItem';
 import { useGrid } from '@/features/game/room/hooks/useGrid';
 import CatSprite from '@/features/game/pet/components/CatSprite';
 import { CAT_ANIMATIONS } from '@/features/game/pet/data/catAnimations';
-import type { PetAnimationState } from '@/features/game/pet/types/petTypes';
+import type {
+  PetAnimationState,
+  PetBehaviorState,
+} from '@/features/game/pet/types/petTypes';
 
 /**
  * RoomCanvas 컴포넌트에서 필요한 컨텍스트와 동작 제어 옵션.
@@ -36,7 +39,7 @@ interface RoomCanvasProps {
     clientX: number;
     clientY: number;
   }) => void;
-  catAnimationState?: PetAnimationState;
+  catAnimation?: PetBehaviorState;
   onCatAnimationComplete?: (animation: PetAnimationState) => void;
   excludeItemTypes?: PlacedItemType['itemType'][];
 }
@@ -54,7 +57,7 @@ const RoomCanvas = ({
   allowDelete = true,
   deleteOnlyPreview = false,
   onPlacedItemClick,
-  catAnimationState,
+  catAnimation: catBehavior,
   onCatAnimationComplete,
   excludeItemTypes,
 }: RoomCanvasProps) => {
@@ -508,9 +511,10 @@ const RoomCanvas = ({
         return { width: fallbackWidth, height: fallbackHeight };
       }
       const aspect = frameHeight / frameWidth;
+      const height = fallbackWidth * aspect;
       return {
         width: fallbackWidth,
-        height: Math.max(fallbackWidth * aspect, fallbackHeight),
+        height: height > 0 ? height : fallbackHeight,
       };
     },
     [],
@@ -1082,12 +1086,12 @@ const RoomCanvas = ({
         {/* 확정된 아이템 스프라이트 */}
         {spriteData.map(sprite => {
           if (sprite.itemType === 'PET') {
-            const catAnimation = catAnimationState ?? 'idle';
+            const currentCatAnimation = catBehavior?.currentAnimation ?? 'idle';
             const box = getCatRenderBox(
               sprite.imageUrl,
               sprite.width,
               sprite.height,
-              catAnimation,
+              currentCatAnimation,
             );
             const offsetX = sprite.centerX - box.width / 2;
             const offsetY = sprite.y + sprite.height - box.height;
@@ -1106,10 +1110,15 @@ const RoomCanvas = ({
                 >
                   <CatSprite
                     itemId={sprite.itemId}
-                    currentAnimation={catAnimation}
+                    currentAnimation={currentCatAnimation}
                     className="pointer-events-none"
                     targetWidth={box.width}
                     onAnimationComplete={onCatAnimationComplete}
+                    animationKey={catBehavior?.animationKey}
+                    isPlaying={catBehavior?.isPlaying}
+                    frameIndexOverride={catBehavior?.frameIndexOverride}
+                    playbackRate={catBehavior?.playbackRate}
+                    startFrame={catBehavior?.startFrame}
                   />
                 </div>
               </foreignObject>
@@ -1138,12 +1147,12 @@ const RoomCanvas = ({
           (pendingPlacement && pendingPlacement.itemType === 'PET') ||
           (!pendingPlacement && dragSession?.itemType === 'PET') ? (
             (() => {
-              const catAnimation = catAnimationState ?? 'idle';
+              const currentCatAnimation = catBehavior?.currentAnimation ?? 'idle';
               const box = getCatRenderBox(
                 displayPendingSprite.imageUrl,
                 displayPendingSprite.width,
                 displayPendingSprite.height,
-                catAnimation,
+                currentCatAnimation,
               );
               const offsetX = displayPendingSprite.centerX - box.width / 2;
               const offsetY =
@@ -1169,17 +1178,22 @@ const RoomCanvas = ({
                     className="flex h-full w-full items-end justify-center"
                     style={{ pointerEvents: 'none' }}
                   >
-                    <CatSprite
-                      itemId={pendingItemId}
-                      currentAnimation={catAnimation}
-                      className="pointer-events-none"
-                      targetWidth={box.width}
-                      onAnimationComplete={onCatAnimationComplete}
-                    />
-                  </div>
-                </foreignObject>
-              );
-            })()
+                  <CatSprite
+                    itemId={pendingItemId}
+                    currentAnimation={currentCatAnimation}
+                    className="pointer-events-none"
+                    targetWidth={box.width}
+                    onAnimationComplete={onCatAnimationComplete}
+                    animationKey={catBehavior?.animationKey}
+                    isPlaying={catBehavior?.isPlaying}
+                    frameIndexOverride={catBehavior?.frameIndexOverride}
+                    playbackRate={catBehavior?.playbackRate}
+                    startFrame={catBehavior?.startFrame}
+                  />
+                </div>
+              </foreignObject>
+            );
+          })()
           ) : (
             <image
               key={`${displayPendingSprite.id}-pending-image`}
@@ -1204,12 +1218,12 @@ const RoomCanvas = ({
         {isPointerActive && ghostSprite && ghost.isValid ? (
           dragSession?.itemType === 'PET' ? (
             (() => {
-              const catAnimation = catAnimationState ?? 'idle';
+              const currentCatAnimation = catBehavior?.currentAnimation ?? 'idle';
               const box = getCatRenderBox(
                 ghostSprite.imageUrl,
                 ghostSprite.width,
                 ghostSprite.height,
-                catAnimation,
+                currentCatAnimation,
               );
               const offsetX = ghostSprite.centerX - box.width / 2;
               const offsetY = ghostSprite.y + ghostSprite.height - box.height;
@@ -1231,17 +1245,22 @@ const RoomCanvas = ({
                     className="flex h-full w-full items-end justify-center"
                     style={{ pointerEvents: 'none' }}
                   >
-                    <CatSprite
-                      itemId={ghostItemId}
-                      currentAnimation={catAnimation}
-                      className="pointer-events-none"
-                      targetWidth={box.width}
-                      onAnimationComplete={onCatAnimationComplete}
-                    />
-                  </div>
-                </foreignObject>
-              );
-            })()
+                  <CatSprite
+                    itemId={ghostItemId}
+                    currentAnimation={currentCatAnimation}
+                    className="pointer-events-none"
+                    targetWidth={box.width}
+                    onAnimationComplete={onCatAnimationComplete}
+                    animationKey={catBehavior?.animationKey}
+                    isPlaying={catBehavior?.isPlaying}
+                    frameIndexOverride={catBehavior?.frameIndexOverride}
+                    playbackRate={catBehavior?.playbackRate}
+                    startFrame={catBehavior?.startFrame}
+                  />
+                </div>
+              </foreignObject>
+            );
+          })()
           ) : (
             <image
               key={`${ghostSprite.id}-image`}

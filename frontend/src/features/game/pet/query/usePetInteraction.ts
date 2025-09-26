@@ -13,6 +13,7 @@ import type { PetInteractionRequest } from '@/features/game/pet/types/petTypes';
 export const usePetInteraction = (petId: number) => {
   const queryClient = useQueryClient();
   const { setBehavior, setInventory } = usePetStore();
+  const createAnimationKey = () => performance.now();
 
   return useMutation({
     mutationKey: petKeys.interaction(petId),
@@ -36,11 +37,21 @@ export const usePetInteraction = (petId: number) => {
         // 사료를 주면 sitting 애니메이션
         setBehavior({
           currentAnimation: 'sitting',
+          controller: 'manual',
+          animationKey: createAnimationKey(),
+          isPlaying: true,
+          frameIndexOverride: null,
+          playbackRate: 1,
         });
       } else if (variables.type === 'play') {
         // 놀아주면 jump 애니메이션
         setBehavior({
           currentAnimation: 'jump',
+          controller: 'manual',
+          animationKey: createAnimationKey(),
+          isPlaying: true,
+          frameIndexOverride: null,
+          playbackRate: 1,
         });
       }
     },
