@@ -13,6 +13,7 @@ import PetRenameCard from './PetRenameCard';
 
 interface PetStatusCardProps {
   petId: number;
+  catKey: string;
 }
 
 /**
@@ -20,10 +21,10 @@ interface PetStatusCardProps {
  *
  * 펫의 레벨, 이름, 포만감, 애정도, 경험치와 아이템 인벤토리를 표시
  */
-const PetStatusCard = ({ petId }: PetStatusCardProps) => {
+const PetStatusCard = ({ petId, catKey }: PetStatusCardProps) => {
   const { inventory } = usePetStore();
   const { petData, isLoading, error, levelClass } = usePetStatusCard(petId);
-  const petInteraction = usePetInteraction(petId);
+  const petInteraction = usePetInteraction(petId, catKey);
   const [isRenaming, setIsRenaming] = useState(false);
 
   const handleFeedClick = () => {

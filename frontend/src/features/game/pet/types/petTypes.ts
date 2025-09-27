@@ -59,6 +59,55 @@ export type PetAnimationState =
   | 'sleep';
 
 /**
+ * 고양이의 바라보는 방향을 나타내는 타입
+ */
+export type PetDirection = 'left' | 'right';
+
+/**
+ * 고양이의 현재 이동 상태를 나타내는 타입
+ *
+ * 고양이의 화면 좌표, 이동 여부, 방향, 전환 속도를 추적한다.
+ */
+export interface PetMovementState {
+  /** 현재 렌더링 기준 좌표계에서의 좌측 상단 X 위치 */
+  x: number;
+  /** 현재 렌더링 기준 좌표계에서의 좌측 상단 Y 위치 */
+  y: number;
+  /** 현재 이동 중인지 여부 */
+  isMoving: boolean;
+  /** 좌우 바라보는 방향 */
+  direction: PetDirection;
+  /** 이동 변환에 적용할 트랜지션 시간(ms) */
+  transitionDuration: number;
+}
+
+/**
+ * 고양이가 이동할 수 있는 경계를 나타내는 타입
+ */
+export interface CatWalkBounds {
+  /** 이동 가능한 최소 X 좌표 */
+  minX: number;
+  /** 이동 가능한 최대 X 좌표 */
+  maxX: number;
+  /** 기준이 되는 기본 X 좌표(정면 위치) */
+  baseX: number;
+  /** 기준이 되는 기본 Y 좌표 */
+  baseY: number;
+  /** 이동 가능한 최소 Y 좌표 */
+  minY: number;
+  /** 이동 가능한 최대 Y 좌표 */
+  maxY: number;
+  /** 좌우 허용 범위의 절반 (중심에서 엣지까지 거리) */
+  horizontalHalfRange: number;
+  /** 중심에서 위로 이동 가능한 최대 높이 */
+  verticalPadding: number;
+  /** 고양이 스프라이트의 기준 너비 */
+  width: number;
+  /** 고양이 스프라이트의 기준 높이 */
+  height: number;
+}
+
+/**
  * CatSprite 컴포넌트에 전달되는 props 타입
  *
  * 스프라이트 렌더링에 필요한 모든 속성을 정의합니다.
@@ -68,6 +117,8 @@ export interface PetSpriteProps {
   itemId: number;
   /** 현재 재생할 애니메이션 상태 */
   currentAnimation: PetAnimationState;
+  /** 좌우 반전을 위한 방향 (기본값: right) */
+  direction?: PetDirection;
   /** 추가적인 CSS 클래스명 */
   className?: string;
   /** 렌더링할 펫의 목표 너비 (픽셀 단위, 미지정 시 원본 크기 사용) */

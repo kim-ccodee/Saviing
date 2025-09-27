@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type {
   PetInventory,
   PetBehaviorState,
+  PetMovementState,
 } from '@/features/game/pet/types/petTypes';
 
 /**
@@ -13,14 +14,26 @@ import type {
 interface PetStoreState {
   /** 현재 인벤토리 상태 (사료, 장난감 개수) */
   inventory: PetInventory;
-  /** 펫의 행동 상태 */
-  behavior: PetBehaviorState;
+  /** 고양이별 행동 상태 */
+  behaviorMap: Record<string, PetBehaviorState>;
+  /** 고양이별 이동 상태 */
+  movementMap: Record<string, PetMovementState>;
   /** 인벤토리 전체를 설정하는 액션 */
   setInventory: (inventory: PetInventory) => void;
-  /** 펫의 행동 상태를 설정하는 액션 */
-  setBehavior: (behavior: Partial<PetBehaviorState>) => void;
-  /** 행동 상태를 초기화하는 액션 */
-  resetBehavior: () => void;
+  /** 특정 고양이의 행동 상태를 설정하는 액션 */
+  setBehavior: (catId: string, behavior: Partial<PetBehaviorState>) => void;
+  /** 특정 고양이의 행동 상태를 초기화하는 액션 */
+  resetBehavior: (catId: string) => void;
+  /** 특정 고양이의 행동 상태를 제거하는 액션 */
+  removeBehavior: (catId: string) => void;
+  /** 특정 고양이의 이동 상태를 설정하는 액션 */
+  setMovement: (catId: string, movement: Partial<PetMovementState>) => void;
+  /** 특정 고양이의 이동 상태를 초기화하는 액션 */
+  resetMovement: (catId: string) => void;
+  /** 특정 고양이의 이동 상태를 제거하는 액션 */
+  removeMovement: (catId: string) => void;
+  /** 고양이 행동/이동 상태를 모두 제거하는 액션 */
+  removeCatState: (catId: string) => void;
 }
 
 const INITIAL_BEHAVIOR_STATE: PetBehaviorState = {
@@ -30,6 +43,14 @@ const INITIAL_BEHAVIOR_STATE: PetBehaviorState = {
   frameIndexOverride: null,
   playbackRate: 1,
   controller: 'auto',
+};
+
+const INITIAL_MOVEMENT_STATE: PetMovementState = {
+  x: 0,
+  y: 0,
+  isMoving: false,
+  direction: 'right',
+  transitionDuration: 0,
 };
 
 const mergeBehaviorState = (
@@ -52,6 +73,23 @@ const mergeBehaviorState = (
   controller: next.controller ?? prev.controller,
 });
 
+const mergeMovementState = (
+  prev: PetMovementState,
+  next: Partial<PetMovementState>,
+): PetMovementState => ({
+  x: 'x' in next && typeof next.x === 'number' ? next.x : prev.x,
+  y: 'y' in next && typeof next.y === 'number' ? next.y : prev.y,
+  isMoving:
+    'isMoving' in next && typeof next.isMoving === 'boolean'
+      ? next.isMoving
+      : prev.isMoving,
+  direction: next.direction ?? prev.direction,
+  transitionDuration:
+    'transitionDuration' in next && typeof next.transitionDuration === 'number'
+      ? next.transitionDuration
+      : prev.transitionDuration,
+});
+
 /**
  * 펫 관련 상태를 전역 상태로 관리하는 Zustand 스토어
  *
@@ -62,8 +100,8 @@ export const usePetStore = create<PetStoreState>(set => ({
   // TODO: 사용자 데이터로 변경 필요
   inventory: { feed: 3, toy: 2 },
 
-  // 펫의 초기 행동 상태
-  behavior: { ...INITIAL_BEHAVIOR_STATE },
+  behaviorMap: {},
+  movementMap: {},
 
   // 인벤토리 전체 설정 (서버 응답 기반)
   setInventory: (inventory: PetInventory) =>
@@ -71,14 +109,74 @@ export const usePetStore = create<PetStoreState>(set => ({
       inventory,
     })),
 
-  // 펫의 행동 상태 설정
-  setBehavior: (behavior: Partial<PetBehaviorState>) =>
+  setBehavior: (catId, behavior) =>
+    set(state => {
+      const prev = state.behaviorMap[catId] ?? INITIAL_BEHAVIOR_STATE;
+      return {
+        behaviorMap: {
+          ...state.behaviorMap,
+          [catId]: mergeBehaviorState(prev, behavior),
+        },
+      };
+    }),
+
+  resetBehavior: catId =>
     set(state => ({
-      behavior: mergeBehaviorState(state.behavior, behavior),
+      behaviorMap: {
+        ...state.behaviorMap,
+        [catId]: { ...INITIAL_BEHAVIOR_STATE },
+      },
     })),
 
-  resetBehavior: () =>
-    set(() => ({
-      behavior: { ...INITIAL_BEHAVIOR_STATE },
+  removeBehavior: catId =>
+    set(state => {
+      if (!(catId in state.behaviorMap)) {
+        return {};
+      }
+      const { [catId]: _removed, ...rest } = state.behaviorMap;
+      return { behaviorMap: rest };
+    }),
+
+  setMovement: (catId, movement) =>
+    set(state => {
+      const prev = state.movementMap[catId] ?? INITIAL_MOVEMENT_STATE;
+      return {
+        movementMap: {
+          ...state.movementMap,
+          [catId]: mergeMovementState(prev, movement),
+        },
+      };
+    }),
+
+  resetMovement: catId =>
+    set(state => ({
+      movementMap: {
+        ...state.movementMap,
+        [catId]: { ...INITIAL_MOVEMENT_STATE },
+      },
     })),
+
+  removeMovement: catId =>
+    set(state => {
+      if (!(catId in state.movementMap)) {
+        return {};
+      }
+      const { [catId]: _removed, ...rest } = state.movementMap;
+      return { movementMap: rest };
+    }),
+
+  removeCatState: catId =>
+    set(state => {
+      const hasBehavior = catId in state.behaviorMap;
+      const hasMovement = catId in state.movementMap;
+      if (!hasBehavior && !hasMovement) {
+        return {};
+      }
+      const { [catId]: _behavior, ...restBehaviors } = state.behaviorMap;
+      const { [catId]: _movement, ...restMovements } = state.movementMap;
+      return {
+        behaviorMap: restBehaviors,
+        movementMap: restMovements,
+      };
+    }),
 }));

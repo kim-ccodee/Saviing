@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   MouseEvent as ReactMouseEvent,
   TouchEvent as ReactTouchEvent,
+  PointerEvent as ReactPointerEvent,
 } from 'react';
 import type { RoomRenderContext } from '@/features/game/room/RoomBase';
 import { useDecoStore } from '@/features/game/deco/store/useDecoStore';
@@ -20,7 +21,26 @@ import { CAT_ANIMATIONS } from '@/features/game/pet/data/catAnimations';
 import type {
   PetAnimationState,
   PetBehaviorState,
+  PetMovementState,
+  CatWalkBounds,
 } from '@/features/game/pet/types/petTypes';
+
+const BOUNDS_EPSILON = 0.5;
+
+const areBoundsEqual = (a: CatWalkBounds, b: CatWalkBounds) =>
+  Math.abs(a.minX - b.minX) < BOUNDS_EPSILON &&
+  Math.abs(a.maxX - b.maxX) < BOUNDS_EPSILON &&
+  Math.abs(a.baseX - b.baseX) < BOUNDS_EPSILON &&
+  Math.abs(a.baseY - b.baseY) < BOUNDS_EPSILON &&
+  Math.abs(a.minY - b.minY) < BOUNDS_EPSILON &&
+  Math.abs(a.maxY - b.maxY) < BOUNDS_EPSILON &&
+  Math.abs(a.horizontalHalfRange - b.horizontalHalfRange) < BOUNDS_EPSILON &&
+  Math.abs(a.verticalPadding - b.verticalPadding) < BOUNDS_EPSILON &&
+  Math.abs(a.width - b.width) < BOUNDS_EPSILON &&
+  Math.abs(a.height - b.height) < BOUNDS_EPSILON;
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), max);
 
 /**
  * RoomCanvas 컴포넌트에서 필요한 컨텍스트와 동작 제어 옵션.
@@ -39,8 +59,15 @@ interface RoomCanvasProps {
     clientX: number;
     clientY: number;
   }) => void;
-  catAnimation?: PetBehaviorState;
-  onCatAnimationComplete?: (animation: PetAnimationState) => void;
+  catAnimationMap?: Record<string, PetBehaviorState>;
+  catMovementMap?: Record<string, PetMovementState>;
+  onCatAnimationComplete?: (catId: string, animation: PetAnimationState) => void;
+  onCatBoundsChange?: (catId: string, bounds: CatWalkBounds) => void;
+  onCatAreaClick?: (payload: {
+    catId: string;
+    clientX: number;
+    clientY: number;
+  }) => void;
   excludeItemTypes?: PlacedItemType['itemType'][];
 }
 
@@ -57,11 +84,42 @@ const RoomCanvas = ({
   allowDelete = true,
   deleteOnlyPreview = false,
   onPlacedItemClick,
-  catAnimation: catBehavior,
+  catAnimationMap,
+  catMovementMap,
   onCatAnimationComplete,
+  onCatBoundsChange,
+  onCatAreaClick,
   excludeItemTypes,
 }: RoomCanvasProps) => {
   const { containerRef, gridCells, scale, surfacePolygon } = context;
+
+  const behaviorByCat = catAnimationMap ?? {};
+  const movementByCat = catMovementMap ?? {};
+
+  const getDynamicVerticalRange = useCallback(
+    (bounds: CatWalkBounds, x: number) => {
+      const verticalPadding =
+        bounds.verticalPadding ?? Math.max(bounds.baseY - bounds.minY, 0);
+      if (verticalPadding <= 0) {
+        return { minY: bounds.baseY, maxY: bounds.baseY };
+      }
+      const halfRange =
+        bounds.horizontalHalfRange > 0
+          ? bounds.horizontalHalfRange
+          : Math.max((bounds.maxX - bounds.minX) / 2, 1);
+      const distance = Math.abs(x - bounds.baseX);
+      const ratio = halfRange > 0 ? clamp(1 - distance / halfRange, 0, 1) : 0;
+      const lift = verticalPadding * ratio;
+      const minY = bounds.baseY - lift;
+      return {
+        minY,
+        maxY: bounds.baseY,
+      };
+    },
+    [],
+  );
+
+  const catInteractionAreas: { catId: string; polygon: string }[] = [];
 
   const allLeft = useGrid({
     scale,
@@ -131,7 +189,7 @@ const RoomCanvas = ({
       map.set(cell.id, cell);
     });
     return map;
-  }, [allFloor.gridCells, allLeft.gridCells, allRight.gridCells, gridCells]);
+  }, [allFloor.gridCells, allLeft.gridCells, allRight.gridCells]);
 
   // footprint 셀 ID 배열을 받아 실제 이미지 배치에 필요한 좌표/크기를 계산한다.
   const ensureImageSize = useCallback(
@@ -258,7 +316,7 @@ const RoomCanvas = ({
         centerY,
       };
     },
-    [cellMap, ensureImageSize, gridCells],
+    [cellMap, ensureImageSize],
   );
 
   const ghostPolygons = useMemo(() => {
@@ -327,6 +385,7 @@ const RoomCanvas = ({
           ...sprite,
           itemType: item.itemType ?? 'DECORATION',
           itemId: item.itemId,
+          inventoryItemId: item.inventoryItemId,
         };
       })
       .filter(
@@ -344,6 +403,7 @@ const RoomCanvas = ({
           centerY: number;
           itemType: string;
           itemId: number;
+          inventoryItemId?: number;
         } => Boolean(sprite),
       );
 
@@ -520,6 +580,109 @@ const RoomCanvas = ({
     [],
   );
 
+  const catSpriteEntries = useMemo(() => {
+    return spriteData
+      .filter(sprite => sprite.itemType === 'PET')
+      .map(sprite => {
+        const draftItem = draftMap.get(sprite.id);
+        const inventoryId = draftItem?.inventoryItemId;
+        const catId = inventoryId != null
+          ? String(inventoryId)
+          : draftItem?.id ?? sprite.id;
+        const measurement = getCatRenderBox(
+          sprite.imageUrl,
+          sprite.width,
+          sprite.height,
+          'idle',
+        );
+        const catWidth = measurement.width;
+
+        let surfaceMinX = sprite.x;
+        let surfaceMaxX = sprite.x + sprite.width - catWidth;
+
+        const tentativeBaseX = sprite.centerX - catWidth / 2;
+
+        if (surfaceMaxX <= surfaceMinX) {
+          surfaceMinX = tentativeBaseX;
+          surfaceMaxX = tentativeBaseX;
+        }
+
+        let minX = surfaceMinX;
+        let maxX = surfaceMaxX;
+
+        const horizontalRange = maxX - minX;
+        const horizontalPadding = Math.max(
+          (sprite.width ?? catWidth) * 0.4,
+          catWidth * 0.4,
+          48,
+        );
+        if (horizontalRange < horizontalPadding) {
+          minX = Math.min(minX, tentativeBaseX) - horizontalPadding;
+          maxX = Math.max(maxX, tentativeBaseX) + horizontalPadding;
+        }
+
+        const baseX = clamp(tentativeBaseX, minX, maxX);
+
+        const baseY = sprite.y + sprite.height - measurement.height;
+        const maxVerticalLift = baseY - sprite.y;
+        const verticalPadding = Math.min(
+          Math.max(measurement.height * 0.55, 72),
+          Math.max(maxVerticalLift, 0),
+        );
+        const minY = baseY - verticalPadding;
+        const maxY = baseY;
+        const horizontalHalfRange = Math.max((maxX - minX) / 2, 1);
+        const bounds: CatWalkBounds = {
+          minX,
+          maxX,
+          baseX,
+          baseY,
+          minY,
+          maxY,
+          horizontalHalfRange,
+          verticalPadding,
+          width: measurement.width,
+          height: measurement.height,
+        };
+        return {
+          spriteId: sprite.id,
+          catId,
+          bounds,
+          itemId: sprite.itemId,
+          imageUrl: sprite.imageUrl,
+        };
+      });
+  }, [draftMap, getCatRenderBox, spriteData]);
+
+  const catEntryMap = useMemo(() => {
+    const map = new Map<string, (typeof catSpriteEntries)[number]>();
+    catSpriteEntries.forEach(entry => {
+      map.set(entry.spriteId, entry);
+    });
+    return map;
+  }, [catSpriteEntries]);
+
+  const previousBoundsRef = useRef<Map<string, CatWalkBounds>>(new Map());
+
+  useEffect(() => {
+    if (!onCatBoundsChange) {
+      previousBoundsRef.current = new Map(
+        catSpriteEntries.map(entry => [entry.catId, entry.bounds]),
+      );
+      return;
+    }
+    const previous = previousBoundsRef.current;
+    const next = new Map<string, CatWalkBounds>();
+    catSpriteEntries.forEach(entry => {
+      next.set(entry.catId, entry.bounds);
+      const prevBounds = previous.get(entry.catId);
+      if (!prevBounds || !areBoundsEqual(prevBounds, entry.bounds)) {
+        onCatBoundsChange(entry.catId, entry.bounds);
+      }
+    });
+    previousBoundsRef.current = next;
+  }, [catSpriteEntries, onCatBoundsChange]);
+
   const isPointerActiveRef = useRef(false);
   const [isPointerActive, setIsPointerActive] = useState(false);
   const hasPointerMovedRef = useRef(false);
@@ -528,6 +691,123 @@ const RoomCanvas = ({
     () => (!isPointerActive ? pendingSprite : null),
     [isPointerActive, pendingSprite],
   );
+
+  const renderedSprites = spriteData.map(sprite => {
+      const catEntry = catEntryMap.get(sprite.id);
+      if (catEntry) {
+        const { catId, bounds, itemId, imageUrl } = catEntry;
+        const behavior = behaviorByCat[catId];
+        const currentCatAnimation = behavior?.currentAnimation ?? 'idle';
+        const box = getCatRenderBox(
+          imageUrl,
+          sprite.width,
+          sprite.height,
+          currentCatAnimation,
+        );
+        const offsetX = sprite.centerX - box.width / 2;
+        const offsetY = sprite.y + sprite.height - box.height;
+        const movement = movementByCat[catId];
+        const targetX = clamp(
+          movement?.x ?? bounds.baseX,
+          bounds.minX,
+          bounds.maxX,
+        );
+        const { minY: dynamicMinY, maxY: dynamicMaxY } =
+          getDynamicVerticalRange(bounds, targetX);
+        const targetY = clamp(
+          movement?.y ?? bounds.baseY,
+          dynamicMinY,
+          dynamicMaxY,
+        );
+        const translateX = targetX - offsetX;
+        const translateY = targetY - offsetY;
+        const transitionMs = movement?.transitionDuration ?? 0;
+        const transformTransition =
+          transitionMs > 0
+            ? `transform ${transitionMs}ms linear`
+            : movement?.isMoving
+              ? 'transform 260ms linear'
+              : undefined;
+        const direction = movement?.direction ?? 'right';
+        const handleComplete = onCatAnimationComplete
+          ? (animation: PetAnimationState) =>
+              onCatAnimationComplete(catId, animation)
+          : undefined;
+
+        const footWidth = Math.max(bounds.width * 0.45, box.width * 0.4, 28);
+        const footHeight = Math.max(box.height * 0.15, 18);
+        const actualFootLeft = targetX + (box.width - footWidth) / 2;
+        const actualFootTop = targetY + box.height - footHeight * 0.5;
+        const footPolygon = [
+          `${actualFootLeft},${actualFootTop}`,
+          `${actualFootLeft + footWidth},${actualFootTop}`,
+          `${actualFootLeft + footWidth},${actualFootTop + footHeight}`,
+          `${actualFootLeft},${actualFootTop + footHeight}`,
+        ].join(' ');
+        catInteractionAreas.push({
+          catId,
+          polygon: footPolygon,
+        });
+
+        return (
+          <foreignObject
+            key={`${sprite.id}-cat`}
+            x={offsetX}
+            y={offsetY}
+            width={box.width}
+            height={box.height}
+            style={{ pointerEvents: 'none', overflow: 'visible' }}
+          >
+            <div
+              className="flex h-full w-full items-end justify-center"
+              style={{ pointerEvents: 'none' }}
+            >
+              <div
+                className="pointer-events-none flex h-full w-full items-end justify-center"
+                style={{
+                  width: box.width,
+                  height: box.height,
+                  transform: `translate3d(${translateX}px, ${translateY}px, 0)`,
+                  transition: transformTransition,
+                }}
+              >
+                <CatSprite
+                  itemId={itemId}
+                  currentAnimation={currentCatAnimation}
+                  className="pointer-events-none"
+                  targetWidth={box.width}
+                  onAnimationComplete={handleComplete}
+                  animationKey={behavior?.animationKey}
+                  isPlaying={behavior?.isPlaying}
+                  frameIndexOverride={behavior?.frameIndexOverride}
+                  playbackRate={behavior?.playbackRate}
+                  startFrame={behavior?.startFrame}
+                  direction={direction}
+                />
+              </div>
+            </div>
+          </foreignObject>
+        );
+      }
+      return (
+        <image
+          key={`${sprite.id}-image`}
+          href={sprite.imageUrl}
+          xlinkHref={sprite.imageUrl}
+          x={sprite.x}
+          y={sprite.y}
+          width={sprite.width}
+          height={sprite.height}
+          preserveAspectRatio="xMidYMax meet"
+          transform={
+            sprite.rotation
+              ? `rotate(${sprite.rotation}, ${sprite.centerX}, ${sprite.centerY})`
+              : undefined
+          }
+          style={{ pointerEvents: 'none' }}
+        />
+      );
+    });
 
   const actionAnchor = useMemo(() => {
     if (!showActions) {
@@ -1084,75 +1364,40 @@ const RoomCanvas = ({
           />
         ) : null}
         {/* 확정된 아이템 스프라이트 */}
-        {spriteData.map(sprite => {
-          if (sprite.itemType === 'PET') {
-            const currentCatAnimation = catBehavior?.currentAnimation ?? 'idle';
-            const box = getCatRenderBox(
-              sprite.imageUrl,
-              sprite.width,
-              sprite.height,
-              currentCatAnimation,
-            );
-            const offsetX = sprite.centerX - box.width / 2;
-            const offsetY = sprite.y + sprite.height - box.height;
-            return (
-              <foreignObject
-                key={`${sprite.id}-cat`}
-                x={offsetX}
-                y={offsetY}
-                width={box.width}
-                height={box.height}
-                style={{ pointerEvents: 'none', overflow: 'visible' }}
-              >
-                <div
-                  className="flex h-full w-full items-end justify-center"
-                  style={{ pointerEvents: 'none' }}
-                >
-                  <CatSprite
-                    itemId={sprite.itemId}
-                    currentAnimation={currentCatAnimation}
-                    className="pointer-events-none"
-                    targetWidth={box.width}
-                    onAnimationComplete={onCatAnimationComplete}
-                    animationKey={catBehavior?.animationKey}
-                    isPlaying={catBehavior?.isPlaying}
-                    frameIndexOverride={catBehavior?.frameIndexOverride}
-                    playbackRate={catBehavior?.playbackRate}
-                    startFrame={catBehavior?.startFrame}
-                  />
-                </div>
-              </foreignObject>
-            );
-          }
-          return (
-            <image
-              key={`${sprite.id}-image`}
-              href={sprite.imageUrl}
-              xlinkHref={sprite.imageUrl}
-              x={sprite.x}
-              y={sprite.y}
-              width={sprite.width}
-              height={sprite.height}
-              preserveAspectRatio="xMidYMax meet"
-              transform={
-                sprite.rotation
-                  ? `rotate(${sprite.rotation}, ${sprite.centerX}, ${sprite.centerY})`
-                  : undefined
+        {renderedSprites}
+        {catInteractionAreas.map(area => (
+          <polygon
+            key={`cat-hit-${area.catId}`}
+            points={area.polygon}
+            fill="rgba(0,0,0,0)"
+            stroke="transparent"
+            style={{ pointerEvents: 'auto' }}
+            onPointerDown={(event: ReactPointerEvent<SVGPolygonElement>) => {
+              if (!onCatAreaClick) {
+                return;
               }
-              style={{ pointerEvents: 'none' }}
-            />
-          );
-        })}
+              if (event.cancelable) {
+                event.preventDefault();
+              }
+              event.stopPropagation();
+              onCatAreaClick({
+                catId: area.catId,
+                clientX: event.clientX,
+                clientY: event.clientY,
+              });
+            }}
+          />
+        ))}
         {displayPendingSprite ? (
           (pendingPlacement && pendingPlacement.itemType === 'PET') ||
           (!pendingPlacement && dragSession?.itemType === 'PET') ? (
             (() => {
-              const currentCatAnimation = catBehavior?.currentAnimation ?? 'idle';
+              const pendingAnimation: PetAnimationState = 'idle';
               const box = getCatRenderBox(
                 displayPendingSprite.imageUrl,
                 displayPendingSprite.width,
                 displayPendingSprite.height,
-                currentCatAnimation,
+                pendingAnimation,
               );
               const offsetX = displayPendingSprite.centerX - box.width / 2;
               const offsetY =
@@ -1178,22 +1423,16 @@ const RoomCanvas = ({
                     className="flex h-full w-full items-end justify-center"
                     style={{ pointerEvents: 'none' }}
                   >
-                  <CatSprite
-                    itemId={pendingItemId}
-                    currentAnimation={currentCatAnimation}
-                    className="pointer-events-none"
-                    targetWidth={box.width}
-                    onAnimationComplete={onCatAnimationComplete}
-                    animationKey={catBehavior?.animationKey}
-                    isPlaying={catBehavior?.isPlaying}
-                    frameIndexOverride={catBehavior?.frameIndexOverride}
-                    playbackRate={catBehavior?.playbackRate}
-                    startFrame={catBehavior?.startFrame}
-                  />
-                </div>
-              </foreignObject>
-            );
-          })()
+                    <CatSprite
+                      itemId={pendingItemId}
+                      currentAnimation={pendingAnimation}
+                      className="pointer-events-none"
+                      targetWidth={box.width}
+                    />
+                  </div>
+                </foreignObject>
+              );
+            })()
           ) : (
             <image
               key={`${displayPendingSprite.id}-pending-image`}
@@ -1218,12 +1457,12 @@ const RoomCanvas = ({
         {isPointerActive && ghostSprite && ghost.isValid ? (
           dragSession?.itemType === 'PET' ? (
             (() => {
-              const currentCatAnimation = catBehavior?.currentAnimation ?? 'idle';
+              const ghostAnimation: PetAnimationState = 'idle';
               const box = getCatRenderBox(
                 ghostSprite.imageUrl,
                 ghostSprite.width,
                 ghostSprite.height,
-                currentCatAnimation,
+                ghostAnimation,
               );
               const offsetX = ghostSprite.centerX - box.width / 2;
               const offsetY = ghostSprite.y + ghostSprite.height - box.height;
@@ -1245,22 +1484,16 @@ const RoomCanvas = ({
                     className="flex h-full w-full items-end justify-center"
                     style={{ pointerEvents: 'none' }}
                   >
-                  <CatSprite
-                    itemId={ghostItemId}
-                    currentAnimation={currentCatAnimation}
-                    className="pointer-events-none"
-                    targetWidth={box.width}
-                    onAnimationComplete={onCatAnimationComplete}
-                    animationKey={catBehavior?.animationKey}
-                    isPlaying={catBehavior?.isPlaying}
-                    frameIndexOverride={catBehavior?.frameIndexOverride}
-                    playbackRate={catBehavior?.playbackRate}
-                    startFrame={catBehavior?.startFrame}
-                  />
-                </div>
-              </foreignObject>
-            );
-          })()
+                    <CatSprite
+                      itemId={ghostItemId}
+                      currentAnimation={ghostAnimation}
+                      className="pointer-events-none"
+                      targetWidth={box.width}
+                    />
+                  </div>
+                </foreignObject>
+              );
+            })()
           ) : (
             <image
               key={`${ghostSprite.id}-image`}

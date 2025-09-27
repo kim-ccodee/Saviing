@@ -10,9 +10,10 @@ import type { PetInteractionRequest } from '@/features/game/pet/types/petTypes';
  * @param petId - 상호작용할 펫의 ID
  * @returns 상호작용 뮤테이션 함수와 상태
  */
-export const usePetInteraction = (petId: number) => {
+export const usePetInteraction = (petId: number, catKeyOverride?: string) => {
   const queryClient = useQueryClient();
   const { setBehavior, setInventory } = usePetStore();
+  const targetCatKey = catKeyOverride ?? String(petId);
   const createAnimationKey = () => performance.now();
 
   return useMutation({
@@ -35,7 +36,7 @@ export const usePetInteraction = (petId: number) => {
       // 상호작용 타입에 따른 애니메이션 설정
       if (variables.type === 'feed') {
         // 사료를 주면 sitting 애니메이션
-        setBehavior({
+        setBehavior(targetCatKey, {
           currentAnimation: 'sitting',
           controller: 'manual',
           animationKey: createAnimationKey(),
@@ -45,7 +46,7 @@ export const usePetInteraction = (petId: number) => {
         });
       } else if (variables.type === 'play') {
         // 놀아주면 jump 애니메이션
-        setBehavior({
+        setBehavior(targetCatKey, {
           currentAnimation: 'jump',
           controller: 'manual',
           animationKey: createAnimationKey(),

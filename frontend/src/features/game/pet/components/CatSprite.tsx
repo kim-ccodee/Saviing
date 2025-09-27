@@ -31,6 +31,7 @@ const CatSprite = ({
   animationKey,
   onFrameChange,
   startFrame,
+  direction = 'right',
 }: PetSpriteProps) => {
   const spritePath = CAT_SPRITE_PATHS[itemId as keyof typeof CAT_SPRITE_PATHS];
   const spriteFileName = getAnimationFileName(currentAnimation);
@@ -82,16 +83,22 @@ const CatSprite = ({
   return (
     <div
       className={cn(className)}
-      style={{
-        width: displayWidth,
-        height: displayHeight,
-        backgroundImage: `url(${resolvedSpritePath})`,
-        backgroundRepeat: 'no-repeat',
-        backgroundSize: `${sheetWidth}px ${displayHeight}px`,
-        backgroundPosition: `-${frameOffset}px 0px`,
-        imageRendering: 'pixelated',
-      }}
-    />
+      style={{ width: displayWidth, height: displayHeight }}
+    >
+      <div
+        style={{
+          width: displayWidth,
+          height: displayHeight,
+          backgroundImage: `url(${resolvedSpritePath})`,
+          backgroundRepeat: 'no-repeat',
+          backgroundSize: `${sheetWidth}px ${displayHeight}px`,
+          backgroundPosition: `-${frameOffset}px 0px`,
+          imageRendering: 'pixelated',
+          transform: direction === 'left' ? 'scaleX(-1)' : 'scaleX(1)',
+          transformOrigin: 'center bottom',
+        }}
+      />
+    </div>
   );
 };
 
